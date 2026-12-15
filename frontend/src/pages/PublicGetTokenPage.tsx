@@ -81,7 +81,7 @@ export default function PublicGetTokenPage() {
     Boolean(queueMode && selectedDoctorNum > 0),
   );
 
-  const sessions = queueStatus?.sessions ?? [];
+  const sessions = useMemo(() => queueStatus?.sessions ?? [], [queueStatus?.sessions]);
 
   useEffect(() => {
     if (sessions.length === 0) {

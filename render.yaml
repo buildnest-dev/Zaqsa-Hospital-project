@@ -15,7 +15,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: JAVA_OPTS
-        value: "-XX:+UseSerialGC -Xmx256m -XX:MaxMetaspaceSize=160m -Xss256k -Duser.timezone=Asia/Kolkata"
+        value: "-XX:+UseSerialGC -Xmx232m -XX:MaxMetaspaceSize=132m -Xss256k -Duser.timezone=Asia/Kolkata"
       - key: SPRING_DATASOURCE_URL
         sync: false
       - key: SPRING_DATASOURCE_USERNAME
@@ -25,7 +25,7 @@ services:
       - key: SPRING_JPA_DATABASE_PLATFORM
         value: org.hibernate.dialect.MySQLDialect
       - key: JPA_DDL_AUTO
-        value: update
+        value: none
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
@@ -45,4 +45,36 @@ services:
       - key: SUPERADMIN_BOOTSTRAP_EMAIL
         sync: false
       - key: SUPERADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: REPORT_SERVICE_URL
+        sync: false
+
+  - type: web
+    name: zaqsa-report-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/report-service/Dockerfile
+    dockerContext: ./services/report-service
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Kolkata
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT
+        sync: false
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_DATABASE
+        sync: false
+      - key: MYSQL_SSL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
         sync: false

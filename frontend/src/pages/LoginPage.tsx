@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AlertCircle, Calendar, ArrowLeft } from 'lucide-react';
 import { ZaqsaLogo } from '../components/ZaqsaLogo';
+import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { usePublicHospital } from '../public/usePublicData';
 
 export default function LoginPage() {
@@ -74,6 +75,8 @@ export default function LoginPage() {
                 Hospital staff enter their Hospital Tenant ID; ZAQSA Super Admins access all tenants via Tenant 1.
               </p>
             </div>
+
+            <ServerWakeupBanner />
 
             {error && (
               <div

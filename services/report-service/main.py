@@ -6,9 +6,11 @@ Exports to PDF/Excel and stores in MinIO.
 
 import io
 import logging
+import ssl
 from datetime import date, timedelta
 from contextlib import asynccontextmanager
 from typing import Optional
+from urllib.parse import quote_plus
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Header
@@ -18,7 +20,6 @@ from pydantic import BaseModel
 from pydantic_settings import BaseSettings
 from sqlalchemy import create_engine, text
 from minio import Minio
-from minio.error import S3Error
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
 from reportlab.lib.styles import getSampleStyleSheet
@@ -27,12 +28,20 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 class Settings(BaseSettings):
     mysql_url: str = ""
+    mysql_host: str = ""
+    mysql_port: int = 3306
+    mysql_user: str = ""
+    mysql_password: str = ""
+    mysql_database: str = "zaqsa_hospital"
+    mysql_ssl: str = ""
+    mysql_ssl_mode: str = ""
     redis_url: str = ""
     minio_endpoint: str = ""
     minio_access_key: str = ""
     minio_secret_key: str = ""
     minio_bucket: str = "zaqsa-reports"
     frontend_url: str = ""
+    cors_origins: str = ""
     node_env: str = "production"
     enable_docs: bool = False
     class Config:
@@ -42,10 +51,39 @@ settings = Settings()
 logger = logging.getLogger("report-service")
 logging.basicConfig(level=logging.INFO)
 
-if not settings.mysql_url:
-    raise RuntimeError("MYSQL_URL environment variable must be configured for report-service.")
 
-engine = create_engine(settings.mysql_url, pool_pre_ping=True, pool_size=5)
+def build_mysql_url() -> str:
+    if settings.mysql_url:
+        return settings.mysql_url
+    if settings.mysql_host and settings.mysql_user:
+        user = quote_plus(settings.mysql_user)
+        password = quote_plus(settings.mysql_password)
+        db = settings.mysql_database or "zaqsa_hospital"
+        return f"mysql+pymysql://{user}:{password}@{settings.mysql_host}:{settings.mysql_port}/{db}"
+    raise RuntimeError(
+        "Configure MYSQL_URL or MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE."
+    )
+
+
+def build_connect_args() -> dict:
+    ssl_flag = (settings.mysql_ssl or settings.mysql_ssl_mode or "").strip().lower()
+    if ssl_flag in {"1", "true", "yes", "required", "verify_ca", "verify_identity"}:
+        try:
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            ctx = ssl.create_default_context()
+        return {"ssl": ctx}
+    return {}
+
+
+engine = create_engine(
+    build_mysql_url(),
+    pool_pre_ping=True,
+    pool_size=5,
+    pool_recycle=280,
+    connect_args=build_connect_args(),
+)
 minio_client = (
     Minio(
         settings.minio_endpoint.replace("http://", "").replace("https://", ""),
@@ -53,19 +91,19 @@ minio_client = (
         secret_key=settings.minio_secret_key,
         secure=settings.minio_endpoint.startswith("https://"),
     )
-    if settings.minio_endpoint and settings.minio_access_key
+    if settings.minio_endpoint and settings.minio_access_key and settings.minio_secret_key
     else None
 )
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure MinIO bucket exists
+    # Ensure MinIO bucket exists when optional object storage is configured
     if minio_client:
         try:
             if not minio_client.bucket_exists(settings.minio_bucket):
                 minio_client.make_bucket(settings.minio_bucket)
-        except S3Error as e:
-            logger.warning(f"MinIO bucket init: {e}")
+        except Exception as e:
+            logger.warning(f"MinIO optional bucket init skipped: {e}")
     yield
 
 _docs_enabled = settings.enable_docs and settings.node_env != "production"
@@ -78,7 +116,11 @@ app = FastAPI(
     openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
-_allowed_origins = [o.strip() for o in [settings.frontend_url] if o.strip()]
+_allowed_origins = [
+    o.strip()
+    for o in [settings.frontend_url, *settings.cors_origins.split(",")]
+    if o.strip() and not (settings.node_env == "production" and o.strip() == "*")
+]
 if settings.node_env != "production":
     _allowed_origins.extend(["http://localhost:3001", "http://localhost:5173"])
 app.add_middleware(

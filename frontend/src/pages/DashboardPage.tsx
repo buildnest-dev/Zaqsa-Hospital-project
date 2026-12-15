@@ -4,7 +4,7 @@ import { appointmentApi, patientApi, queueApi, reportApi } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessRoute, canViewReports, canViewRevenue, isDoctorRole, isFeatureEnabled, isReceptionistOnly, isSuperAdminRole } from '../lib/roles';
 import type { DoctorTodayQueueResponse, QueueTokenItem, TodayQueueSummary } from '../components/queue/types';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, AlertTriangle } from 'lucide-react';
 
 interface WardData {
   ward?: string;
@@ -58,7 +58,7 @@ export default function DashboardPage() {
   const allowPatients = !superAdmin && canAccessRoute(roles, '/patients') && isFeatureEnabled(user?.enabledFeatures, '/patients', roles);
   const today = localToday();
 
-  const { data: beds, isLoading: loadingBeds } = useQuery({
+  const { data: beds, isLoading: loadingBeds, isError: bedsError, refetch: refetchBeds } = useQuery({
     queryKey: ['bed-occupancy'],
     queryFn: () => reportApi.bedOccupancy(),
     enabled: allowReports,
@@ -66,7 +66,7 @@ export default function DashboardPage() {
     retry: false,
   });
 
-  const { data: revRows = [] } = useQuery<{ collected?: number }[]>({
+  const { data: revRows = [], isLoading: loadingRev, isError: revError, refetch: refetchRev } = useQuery<{ collected?: number }[]>({
     queryKey: ['dashboard-revenue'],
     queryFn: () => reportApi.revenueSummary(),
     enabled: allowRevenue,
@@ -174,6 +174,34 @@ export default function DashboardPage() {
       </section>
 
       <div className="page">
+        {((allowReports && bedsError) || (allowRevenue && revError)) && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-5 text-sm"
+            style={{
+              background: 'var(--warn-bg)',
+              border: '1px solid rgba(122, 82, 18, 0.25)',
+              borderRadius: 'var(--radius)',
+              color: 'var(--warn-fg)',
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={16} strokeWidth={1.75} className="shrink-0" />
+              <span>Reports are temporarily unavailable. Please try again in a moment.</span>
+            </div>
+            <button
+              type="button"
+              className="btn ghost text-xs"
+              onClick={() => {
+                if (allowReports && bedsError) void refetchBeds();
+                if (allowRevenue && revError) void refetchRev();
+              }}
+            >
+              Retry reports
+            </button>
+          </div>
+        )}
+
         <h2 className="sec-title" style={{ marginTop: 0 }}>Overview</h2>
 
         {/* 4 Compact Stat Cards */}
@@ -216,19 +244,23 @@ export default function DashboardPage() {
                 <span className="tag">Beds</span>
                 {loadingBeds ? (
                   <div className="skeleton-mint h-8 w-20 mt-2" />
+                ) : bedsError ? (
+                  <b>—</b>
                 ) : (
                   <b>{freeBeds} / {totalBeds}</b>
                 )}
-                <span>Beds free</span>
+                <span>{bedsError ? 'Reports unavailable' : 'Beds free'}</span>
               </div>
               <div className="card stat">
                 <span className="tag">Occupancy</span>
                 {loadingBeds ? (
                   <div className="skeleton-mint h-8 w-16 mt-2" />
+                ) : bedsError ? (
+                  <b>—</b>
                 ) : (
                   <b>{pct}%</b>
                 )}
-                <span>Bed occupancy</span>
+                <span>{bedsError ? 'Reports unavailable' : 'Bed occupancy'}</span>
               </div>
             </>
           ) : receptionist ? (
@@ -280,18 +312,18 @@ export default function DashboardPage() {
             <>
               <div className="card stat">
                 <span className="tag">Total Beds</span>
-                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : <b>{totalBeds}</b>}
-                <span>Configured ward capacity</span>
+                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : bedsError ? <b>—</b> : <b>{totalBeds}</b>}
+                <span>{bedsError ? 'Reports unavailable' : 'Configured ward capacity'}</span>
               </div>
               <div className="card stat">
                 <span className="tag">Occupied</span>
-                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : <b>{occupied}</b>}
-                <span>Current inpatient census</span>
+                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : bedsError ? <b>—</b> : <b>{occupied}</b>}
+                <span>{bedsError ? 'Reports unavailable' : 'Current inpatient census'}</span>
               </div>
               <div className="card stat">
                 <span className="tag">Beds Free</span>
-                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : <b>{freeBeds}</b>}
-                <span>Available immediately</span>
+                {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : bedsError ? <b>—</b> : <b>{freeBeds}</b>}
+                <span>{bedsError ? 'Reports unavailable' : 'Available immediately'}</span>
               </div>
               <div className="card stat">
                 <span className="tag">{queueMode ? 'Tokens today' : allowRevenue ? 'Collected (30d)' : 'Occupancy'}</span>
@@ -306,10 +338,15 @@ export default function DashboardPage() {
                       {queueSummary?.waiting ?? 0} waiting · {queueSummary?.inConsultation ?? 0} in chamber · {queueSummary?.completed ?? 0} completed
                     </span>
                   </>
+                ) : allowRevenue ? (
+                  <>
+                    {loadingRev ? <div className="skeleton-mint h-8 w-20 mt-2" /> : revError ? <b>—</b> : <b>₹{collectedTotal.toLocaleString('en-IN')}</b>}
+                    <span>{revError ? 'Reports unavailable' : 'Payments recorded'}</span>
+                  </>
                 ) : (
                   <>
-                    <b>{allowRevenue ? `₹${collectedTotal.toLocaleString('en-IN')}` : `${pct}%`}</b>
-                    <span>{allowRevenue ? 'Payments recorded' : 'Current bed occupancy'}</span>
+                    {loadingBeds ? <div className="skeleton-mint h-8 w-16 mt-2" /> : bedsError ? <b>—</b> : <b>{pct}%</b>}
+                    <span>{bedsError ? 'Reports unavailable' : 'Current bed occupancy'}</span>
                   </>
                 )}
               </div>
@@ -462,6 +499,15 @@ export default function DashboardPage() {
                 {[0, 1].map((i) => (
                   <div key={i} className="skeleton-mint h-[44px]" />
                 ))}
+              </div>
+            ) : bedsError ? (
+              <div className="empty-mint space-y-3">
+                <p className="text-sm m-0" style={{ color: 'var(--warn-fg)' }}>
+                  Reports are temporarily unavailable.
+                </p>
+                <button type="button" className="btn ghost" onClick={() => void refetchBeds()}>
+                  Retry
+                </button>
               </div>
             ) : wardList.length === 0 ? (
               <div className="empty-mint space-y-3">

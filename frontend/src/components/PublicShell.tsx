@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, X } from 'lucide-react';
 import { ZaqsaLogo, ZaqsaMark } from './ZaqsaLogo';
+import { ServerWakeupBanner } from './ServerWakeupBanner';
 import { usePublicHospital, usePublicHref } from '../public/usePublicData';
 import '../public/public.css';
 import clsx from 'clsx';
@@ -237,7 +238,10 @@ export default function PublicShell({ children }: { children: React.ReactNode })
         )}
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <ServerWakeupBanner className="max-w-[1200px] mx-auto my-3 px-4" />
+        {children}
+      </main>
 
       {/* Section 12: Peach Contact Strip (only populated with real tenant/branch data) */}
       {hasContactStrip && (

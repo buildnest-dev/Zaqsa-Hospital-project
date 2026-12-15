@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queueApi } from '../../lib/api';
@@ -84,11 +84,11 @@ export default function DoctorQueueConsolePanel({
     retry: false,
   });
 
-  const sessions = queueData?.sessions ?? [];
+  const sessions = useMemo(() => queueData?.sessions ?? [], [queueData?.sessions]);
 
   useEffect(() => {
     if (sessions.length === 0) {
-      setSelectedSessionId(null);
+      setSelectedSessionId((prev) => (prev === null ? prev : null));
       return;
     }
     if (!selectedSessionId || !sessions.some((s) => s.id === selectedSessionId)) {

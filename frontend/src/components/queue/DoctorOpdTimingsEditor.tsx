@@ -28,6 +28,8 @@ interface Props {
   readOnly: boolean;
 }
 
+const EMPTY_TIMINGS: TimingEntry[] = [];
+
 function toInputTime(t: string): string {
   return t ? t.slice(0, 5) : '09:00';
 }
@@ -45,7 +47,7 @@ export default function DoctorOpdTimingsEditor({
   const [msg, setMsg] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
 
-  const { data: loadedTimings = [], isLoading } = useQuery<TimingEntry[]>({
+  const { data: loadedTimings = EMPTY_TIMINGS, isLoading } = useQuery<TimingEntry[]>({
     queryKey: ['queue-timings', selectedDoctorId],
     queryFn: () => queueApi.getTimings(selectedDoctorId),
     enabled: selectedDoctorId > 0,

@@ -93,6 +93,28 @@ function StaffRedirect({ to }: { to: string }) {
   return <Navigate to={`${to}${search}${hash}`} replace />;
 }
 
+function NotFoundPage() {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
+      <div className="card text-center max-w-md w-full space-y-3">
+        <span className="tag">404</span>
+        <h1 className="text-xl font-medium m-0">Page not found</h1>
+        <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
+          The page you requested does not exist or has moved.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2 pt-2">
+          <Link to="/" className="btn">
+            Public Hospital Portal
+          </Link>
+          <Link to="/app/dashboard" className="btn ghost">
+            Staff Dashboard
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -159,6 +181,8 @@ function AppRoutes() {
           }
         />
       </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { patientApi, queueApi } from '../../lib/api';
@@ -101,11 +101,11 @@ export default function ReceptionIssueTokenPanel({ doctors, initialUhid = '' }: 
     retry: false,
   });
 
-  const sessions = docToday?.sessions ?? [];
+  const sessions = useMemo(() => docToday?.sessions ?? [], [docToday?.sessions]);
 
   useEffect(() => {
     if (sessions.length === 0) {
-      setSessionId('');
+      setSessionId((prev) => (prev === '' ? prev : ''));
       return;
     }
     if (!sessionId || !sessions.some((s) => String(s.id) === sessionId)) {

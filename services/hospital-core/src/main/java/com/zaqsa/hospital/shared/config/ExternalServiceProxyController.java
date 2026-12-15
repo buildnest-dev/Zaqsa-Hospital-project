@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,9 +44,12 @@ public class ExternalServiceProxyController {
 
     public ExternalServiceProxyController(
             @Value("${hospital.external.ai-service-url:http://ai-service:8093}") String aiServiceUrl,
-            @Value("${hospital.external.report-service-url:http://report-service:8094}") String reportServiceUrl,
+            @Value("${hospital.external.report-service-url:}") String reportServiceUrl,
             @Value("${hospital.external.notification-service-url:http://notification-service:8092}") String notificationServiceUrl) {
-        this.restClient = RestClient.create();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(90_000);
+        requestFactory.setReadTimeout(90_000);
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
         this.aiServiceUrl = trimTrailingSlash(aiServiceUrl);
         this.reportServiceUrl = trimTrailingSlash(reportServiceUrl);
         this.notificationServiceUrl = trimTrailingSlash(notificationServiceUrl);
@@ -79,6 +83,13 @@ public class ExternalServiceProxyController {
             HttpServletRequest request,
             byte[] body,
             String serviceName) {
+
+        if (baseUrl == null || baseUrl.isBlank()) {
+            String errorJson = "{\"error\":\"" + serviceName + " URL is not configured\"}";
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(errorJson.getBytes());
+        }
 
         String query = request.getQueryString();
         String targetUrl = baseUrl + targetPath + (query != null && !query.isBlank() ? "?" + query : "");

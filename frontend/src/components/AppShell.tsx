@@ -9,6 +9,7 @@ import {
   ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { ZaqsaLogo } from './ZaqsaLogo';
+import { ServerWakeupBanner } from './ServerWakeupBanner';
 import clsx from 'clsx';
 
 const NAV = [
@@ -75,10 +76,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const syncNavScroll = useCallback(() => {
     const el = navRef.current;
     if (!el) return;
-    setNavScroll({
-      left: el.scrollLeft > 4,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-    });
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setNavScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
   }, []);
 
   useEffect(() => {
@@ -220,7 +220,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <ServerWakeupBanner className="max-w-[1200px] mx-auto my-3 px-4" />
+        {children}
+      </main>
 
       {user?.isDemo === true && (
         <footer

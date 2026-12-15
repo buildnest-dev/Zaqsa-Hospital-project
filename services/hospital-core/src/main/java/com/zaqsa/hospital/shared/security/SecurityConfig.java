@@ -87,6 +87,8 @@ public class SecurityConfig {
                                 "/auth/reset-password",
                                 "/public/**",
                                 "/api/health",
+                                "/api/actuator/health",
+                                "/api/actuator/health/**",
                                 "/api/auth/login",
                                 "/api/auth/refresh",
                                 "/api/auth/forgot-password",

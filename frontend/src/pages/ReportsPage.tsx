@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportApi } from '../lib/api';
-import { BedDouble, Download, Pill, Calendar, IndianRupee } from 'lucide-react';
+import { BedDouble, Download, Pill, Calendar, IndianRupee, AlertTriangle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 type ReportTab = 'occupancy' | 'revenue' | 'opd' | 'stock';
@@ -49,6 +49,29 @@ function localDateOffset(daysOffset: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function ReportErrorBox({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+      style={{
+        background: 'var(--warn-bg)',
+        border: '1px solid rgba(122, 82, 18, 0.25)',
+        borderRadius: 'var(--radius)',
+        color: 'var(--warn-fg)',
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <AlertTriangle size={16} strokeWidth={1.75} className="shrink-0" />
+        <span>Reports are temporarily unavailable. Please try again in a moment.</span>
+      </div>
+      <button type="button" className="btn ghost text-xs" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
 export default function ReportsPage() {
   const thirtyDaysAhead = localDateOffset(30);
   const thirtyDaysAgo = localDateOffset(-30);
@@ -59,24 +82,24 @@ export default function ReportsPage() {
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
   const [exportErr, setExportErr] = useState('');
 
-  const { data: beds = [], isLoading: loadingBeds, refetch: refetchBeds } = useQuery<BedRow[]>({
+  const { data: beds = [], isLoading: loadingBeds, isError: bedsError, refetch: refetchBeds } = useQuery<BedRow[]>({
     queryKey: ['rep-occupancy'],
     queryFn: () => reportApi.bedOccupancy(),
   });
 
-  const { data: revenue = [], isLoading: loadingRev } = useQuery<RevenueRow[]>({
+  const { data: revenue = [], isLoading: loadingRev, isError: revError, refetch: refetchRev } = useQuery<RevenueRow[]>({
     queryKey: ['rep-revenue', fromDate, toDate],
     queryFn: () => reportApi.revenueSummary({ from_date: fromDate, to_date: toDate }),
     enabled: tab === 'revenue',
   });
 
-  const { data: opd = [], isLoading: loadingOpd } = useQuery<OpdRow[]>({
+  const { data: opd = [], isLoading: loadingOpd, isError: opdError, refetch: refetchOpd } = useQuery<OpdRow[]>({
     queryKey: ['rep-opd', fromDate, toDate],
     queryFn: () => reportApi.opdStatistics({ from_date: fromDate, to_date: toDate }),
     enabled: tab === 'opd',
   });
 
-  const { data: alerts = [], isLoading: loadingAlerts, refetch: refetchAlerts } = useQuery<StockAlertRow[]>({
+  const { data: alerts = [], isLoading: loadingAlerts, isError: alertsError, refetch: refetchAlerts } = useQuery<StockAlertRow[]>({
     queryKey: ['rep-stock'],
     queryFn: () => reportApi.pharmacyStockAlert(),
     enabled: tab === 'stock',
@@ -234,6 +257,8 @@ export default function ReportsPage() {
                   <div key={i} className="skeleton-mint h-[48px] w-full" />
                 ))}
               </div>
+            ) : bedsError ? (
+              <ReportErrorBox onRetry={() => void refetchBeds()} />
             ) : beds.length === 0 ? (
               <div className="empty-mint space-y-3">
                 <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
@@ -310,6 +335,8 @@ export default function ReportsPage() {
                   <div key={i} className="skeleton-mint h-[48px] w-full" />
                 ))}
               </div>
+            ) : revError ? (
+              <ReportErrorBox onRetry={() => void refetchRev()} />
             ) : revenue.length === 0 ? (
               <div className="empty-mint space-y-3">
                 <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
@@ -383,6 +410,8 @@ export default function ReportsPage() {
                   <div key={i} className="skeleton-mint h-[48px] w-full" />
                 ))}
               </div>
+            ) : opdError ? (
+              <ReportErrorBox onRetry={() => void refetchOpd()} />
             ) : opd.length === 0 ? (
               <div className="empty-mint space-y-3">
                 <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
@@ -457,6 +486,8 @@ export default function ReportsPage() {
                   <div key={i} className="skeleton-mint h-[48px] w-full" />
                 ))}
               </div>
+            ) : alertsError ? (
+              <ReportErrorBox onRetry={() => void refetchAlerts()} />
             ) : alerts.length === 0 ? (
               <div className="empty-mint space-y-3">
                 <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>

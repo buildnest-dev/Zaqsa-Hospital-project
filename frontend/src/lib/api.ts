@@ -1,15 +1,96 @@
 import axios from 'axios';
+import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 
 const BASE_URL =
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_API_BASE_URL ||
   '/api';
 
+const REQUEST_TIMEOUT_MS = 90_000;
+const SLOW_SERVER_DELAY_MS = 5_000;
+
+type RetryConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+  _networkRetry?: boolean;
+  _slowTimer?: number;
+  _markedSlow?: boolean;
+};
+
+type SlowListener = (waking: boolean) => void;
+const slowListeners = new Set<SlowListener>();
+let slowRequestCount = 0;
+
+export function subscribeSlowServer(listener: SlowListener): () => void {
+  slowListeners.add(listener);
+  listener(slowRequestCount > 0);
+  return () => {
+    slowListeners.delete(listener);
+  };
+}
+
+function notifySlowListeners() {
+  const waking = slowRequestCount > 0;
+  slowListeners.forEach((fn) => fn(waking));
+}
+
+function clearSlowFlag(config?: RetryConfig) {
+  if (!config) return;
+  if (config._slowTimer !== undefined && typeof window !== 'undefined') {
+    window.clearTimeout(config._slowTimer);
+    config._slowTimer = undefined;
+  }
+  if (config._markedSlow) {
+    config._markedSlow = false;
+    slowRequestCount = Math.max(0, slowRequestCount - 1);
+    notifySlowListeners();
+  }
+}
+
+function attachColdStartHandlers(client: AxiosInstance) {
+  client.interceptors.request.use((config) => {
+    const cfg = config as RetryConfig;
+    if (typeof window !== 'undefined' && cfg._slowTimer === undefined) {
+      cfg._slowTimer = window.setTimeout(() => {
+        cfg._markedSlow = true;
+        slowRequestCount += 1;
+        notifySlowListeners();
+      }, SLOW_SERVER_DELAY_MS);
+    }
+    return config;
+  });
+
+  client.interceptors.response.use(
+    (res) => {
+      clearSlowFlag(res.config as RetryConfig);
+      return res;
+    },
+    async (error) => {
+      const original = error?.config as RetryConfig | undefined;
+      clearSlowFlag(original);
+
+      const method = String(original?.method || 'get').toLowerCase();
+      const isTimeoutOrNetwork =
+        !axios.isCancel(error) &&
+        (!error?.response || error?.code === 'ECONNABORTED' || error?.code === 'ERR_NETWORK');
+
+      if (original && method === 'get' && !original._networkRetry && isTimeoutOrNetwork) {
+        original._networkRetry = true;
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        return client(original);
+      }
+
+      return Promise.reject(error);
+    },
+  );
+}
+
 export const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 15_000,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: { 'Content-Type': 'application/json' },
 });
+
+attachColdStartHandlers(api);
 
 // Attach JWT from localStorage on every request
 api.interceptors.request.use((config) => {
@@ -452,9 +533,11 @@ export const aiApi = {
 // ── Public Self-Registration & Appointment Booking (no JWT) ────────────────
 const publicClient = axios.create({
   baseURL: BASE_URL,
-  timeout: 15_000,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: { 'Content-Type': 'application/json' },
 });
+
+attachColdStartHandlers(publicClient);
 
 publicClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {

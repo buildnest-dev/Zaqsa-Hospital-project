@@ -264,7 +264,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || p.contains("/api-docs/")
                 || p.endsWith("/openapi.json")
                 || p.endsWith("/redoc")
-                || (p.contains("/actuator") && !p.endsWith("/actuator/health"));
+                || (p.contains("/actuator") && !p.equals("/actuator/health") && !p.startsWith("/actuator/health/"));
     }
 
     private String normalizePath(String rawUri) {

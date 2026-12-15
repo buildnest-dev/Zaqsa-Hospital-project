@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { publicApi, queueApi } from '../../lib/api';
@@ -64,7 +64,7 @@ export default function OpdQueueWorkspace() {
     retry: false,
   });
 
-  const doctors = catalog?.doctors ?? [];
+  const doctors = useMemo(() => catalog?.doctors ?? [], [catalog?.doctors]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<number>(() =>
     doctorRole && user?.id ? Number(user.id) : 0,
   );
