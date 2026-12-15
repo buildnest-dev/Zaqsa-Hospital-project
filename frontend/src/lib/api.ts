@@ -14,7 +14,10 @@ type RetryConfig = InternalAxiosRequestConfig & {
   _networkRetry?: boolean;
   _slowTimer?: number;
   _markedSlow?: boolean;
+  _silentWakeup?: boolean;
 };
+
+type SilentOption = { silentWakeup?: boolean };
 
 type SlowListener = (waking: boolean) => void;
 const slowListeners = new Set<SlowListener>();
@@ -49,7 +52,7 @@ function clearSlowFlag(config?: RetryConfig) {
 function attachColdStartHandlers(client: AxiosInstance) {
   client.interceptors.request.use((config) => {
     const cfg = config as RetryConfig;
-    if (typeof window !== 'undefined' && cfg._slowTimer === undefined) {
+    if (!cfg._silentWakeup && typeof window !== 'undefined' && cfg._slowTimer === undefined) {
       cfg._slowTimer = window.setTimeout(() => {
         cfg._markedSlow = true;
         slowRequestCount += 1;
@@ -555,14 +558,21 @@ publicClient.interceptors.request.use((config) => {
 });
 
 export const publicApi = {
-  getHospital: () =>
-    publicClient.get('/public/hospital').then((r) => r.data),
-  getDepartments: (branchId?: number) =>
-    publicClient.get('/public/departments', { params: branchId ? { branchId } : undefined }).then((r) => r.data),
-  getDoctors: (params?: { branchId?: number; departmentId?: number; q?: string }) =>
-    publicClient.get('/public/doctors', { params }).then((r) => r.data),
-  getDoctor: (id: number) =>
-    publicClient.get(`/public/doctors/${id}`).then((r) => r.data),
+  getHospital: (opts?: SilentOption) =>
+    publicClient.get('/public/hospital', { _silentWakeup: opts?.silentWakeup } as RetryConfig).then((r) => r.data),
+  getDepartments: (branchId?: number, opts?: SilentOption) =>
+    publicClient
+      .get('/public/departments', {
+        params: branchId ? { branchId } : undefined,
+        _silentWakeup: opts?.silentWakeup,
+      } as RetryConfig)
+      .then((r) => r.data),
+  getDoctors: (params?: { branchId?: number; departmentId?: number; q?: string }, opts?: SilentOption) =>
+    publicClient
+      .get('/public/doctors', { params, _silentWakeup: opts?.silentWakeup } as RetryConfig)
+      .then((r) => r.data),
+  getDoctor: (id: number, opts?: SilentOption) =>
+    publicClient.get(`/public/doctors/${id}`, { _silentWakeup: opts?.silentWakeup } as RetryConfig).then((r) => r.data),
   getCatalog: (tenantId = 1, branchId = 1) =>
     publicClient.get('/public/catalog', { params: { tenantId, branchId } }).then((r) => r.data),
   getSlots: (doctorId: number, date: string, tenantId = 1) =>

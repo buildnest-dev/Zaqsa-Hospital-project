@@ -3,6 +3,11 @@ import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { publicApi } from '../lib/api';
 import { getHospitalSlugFromSearch, withHospitalParam } from './publicUrl';
+import {
+  DEFAULT_AAROGYA_DEPARTMENTS,
+  DEFAULT_AAROGYA_DOCTORS,
+  DEFAULT_AAROGYA_HOSPITAL,
+} from './defaultAarogyaSnapshot';
 
 export interface PublicHospitalInfo {
   name: string;
@@ -222,41 +227,147 @@ export function useHospitalSlug(): string | null {
   return getHospitalSlugFromSearch(location.search);
 }
 
+function useTenantScope(): { slug: string; tenantId: string; isDefaultAarogya: boolean } {
+  const location = useLocation();
+  const slug = getHospitalSlugFromSearch(location.search) ?? 'default';
+  const rawTenantId = new URLSearchParams(location.search).get('tenantId')?.trim() || '';
+  const isDefaultAarogya =
+    (slug === 'default' || slug === 'aarogya-demo') &&
+    (!rawTenantId || rawTenantId === '30002');
+  return { slug, tenantId: rawTenantId || 'default', isDefaultAarogya };
+}
+
+function cacheKey(scope: { slug: string; tenantId: string }, resource: string): string {
+  return `zaqsa_pub_v1:${scope.slug}:${scope.tenantId}:${resource}`;
+}
+
+function readPublicCache<T>(key: string): T | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writePublicCache<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota / storage-disabled errors
+  }
+}
+
 export function usePublicHref(): (to: string) => string {
   const slug = useHospitalSlug();
   return useCallback((to: string) => withHospitalParam(to, slug), [slug]);
 }
 
 export function usePublicHospital() {
-  const slug = useHospitalSlug() ?? 'default';
+  const scope = useTenantScope();
+  const key = cacheKey(scope, 'hospital');
+  const fallback =
+    readPublicCache<PublicHospitalResponse>(key) ??
+    (scope.isDefaultAarogya ? DEFAULT_AAROGYA_HOSPITAL : undefined);
+
   return useQuery<PublicHospitalResponse>({
-    queryKey: ['public-hospital', slug],
-    queryFn: () => publicApi.getHospital(),
+    queryKey: ['public-hospital', scope.slug, scope.tenantId],
+    queryFn: async () => {
+      const data = await publicApi.getHospital({ silentWakeup: Boolean(fallback) });
+      writePublicCache(key, data);
+      return data;
+    },
+    placeholderData: fallback,
   });
 }
 
 export function usePublicDepartments(branchId?: number) {
-  const slug = useHospitalSlug() ?? 'default';
+  const scope = useTenantScope();
+  const allKey = cacheKey(scope, 'departments');
+  const cachedAll =
+    readPublicCache<PublicDepartment[]>(allKey) ??
+    (scope.isDefaultAarogya ? DEFAULT_AAROGYA_DEPARTMENTS : undefined);
+  const fallback = cachedAll
+    ? branchId
+      ? cachedAll.filter((d) => d.branchId === branchId)
+      : cachedAll
+    : undefined;
+
   return useQuery<PublicDepartment[]>({
-    queryKey: ['public-departments', slug, branchId ?? 'all'],
-    queryFn: () => publicApi.getDepartments(branchId),
+    queryKey: ['public-departments', scope.slug, scope.tenantId, branchId ?? 'all'],
+    queryFn: async () => {
+      const data: PublicDepartment[] = await publicApi.getDepartments(branchId, {
+        silentWakeup: Boolean(fallback),
+      });
+      if (!branchId) writePublicCache(allKey, data);
+      return data;
+    },
+    placeholderData: fallback,
+  });
+}
+
+function filterDoctors(
+  docs: PublicDoctor[],
+  params?: { branchId?: number; departmentId?: number; q?: string },
+): PublicDoctor[] {
+  const query = params?.q?.trim().toLowerCase();
+  return docs.filter((d) => {
+    if (params?.branchId && d.branchId !== params.branchId) return false;
+    if (params?.departmentId && d.departmentId !== params.departmentId) return false;
+    if (query) {
+      const haystack = `${d.fullName} ${d.departmentName ?? ''} ${d.specialization ?? ''} ${d.designation ?? ''}`.toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
   });
 }
 
 export function usePublicDoctors(params?: { branchId?: number; departmentId?: number; q?: string }) {
-  const slug = useHospitalSlug() ?? 'default';
+  const scope = useTenantScope();
+  const allKey = cacheKey(scope, 'doctors');
+  const cachedAll =
+    readPublicCache<PublicDoctor[]>(allKey) ??
+    (scope.isDefaultAarogya ? DEFAULT_AAROGYA_DOCTORS : undefined);
+  const fallback = cachedAll ? filterDoctors(cachedAll, params) : undefined;
+  const isUnfiltered = !params?.branchId && !params?.departmentId && !params?.q?.trim();
+
   return useQuery<PublicDoctor[]>({
-    queryKey: ['public-doctors', slug, params ?? {}],
-    queryFn: () => publicApi.getDoctors(params),
+    queryKey: ['public-doctors', scope.slug, scope.tenantId, params ?? {}],
+    queryFn: async () => {
+      const data: PublicDoctor[] = await publicApi.getDoctors(params, {
+        silentWakeup: Boolean(fallback),
+      });
+      if (isUnfiltered) writePublicCache(allKey, data);
+      return data;
+    },
+    placeholderData: fallback,
   });
 }
 
 export function usePublicDoctor(id?: number) {
-  const slug = useHospitalSlug() ?? 'default';
+  const scope = useTenantScope();
+  const docKey = id ? cacheKey(scope, `doctor:${id}`) : '';
+  const allDoctorsKey = cacheKey(scope, 'doctors');
+  const listFallback =
+    (id &&
+      (readPublicCache<PublicDoctor[]>(allDoctorsKey) ??
+        (scope.isDefaultAarogya ? DEFAULT_AAROGYA_DOCTORS : undefined))?.find((d) => d.id === id)) ||
+    undefined;
+  const fallback = docKey ? readPublicCache<PublicDoctor>(docKey) ?? listFallback : undefined;
+
   return useQuery<PublicDoctor>({
-    queryKey: ['public-doctor', slug, id],
-    queryFn: () => publicApi.getDoctor(id!),
+    queryKey: ['public-doctor', scope.slug, scope.tenantId, id],
+    queryFn: async () => {
+      const data: PublicDoctor = await publicApi.getDoctor(id!, {
+        silentWakeup: Boolean(fallback),
+      });
+      if (docKey) writePublicCache(docKey, data);
+      return data;
+    },
     enabled: Boolean(id && id > 0),
+    placeholderData: fallback,
   });
 }
 
