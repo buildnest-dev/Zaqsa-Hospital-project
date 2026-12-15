@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { AlertCircle, Calendar, ArrowLeft } from 'lucide-react';
+import { AlertCircle, Calendar, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { ZaqsaLogo } from '../components/ZaqsaLogo';
 import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { usePublicHospital } from '../public/usePublicData';
@@ -13,6 +13,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', password: '', tenantId: '1', mfaCode: '' });
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -112,7 +113,7 @@ export default function LoginPage() {
                 <input
                   id="login-username"
                   type="text"
-                  placeholder="dr_sharma / admin / superadmin"
+                  placeholder="Enter your username"
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
                   required
@@ -122,15 +123,27 @@ export default function LoginPage() {
 
               <div className="field">
                 <label htmlFor="login-password">Password</label>
-                <input
-                  id="login-password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  required
-                  autoComplete="current-password"
-                />
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    style={{ paddingRight: '42px' }}
+                    required
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded cursor-pointer border-0 bg-transparent inline-flex items-center justify-center"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    {showPassword ? <EyeOff size={17} strokeWidth={1.75} /> : <Eye size={17} strokeWidth={1.75} />}
+                  </button>
+                </div>
               </div>
 
               {mfaRequired && (
