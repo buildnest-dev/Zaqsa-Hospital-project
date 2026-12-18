@@ -11,6 +11,7 @@ import com.zaqsa.hospital.inventory.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.inventory.repository.PurchaseOrderRepository;
 import com.zaqsa.hospital.inventory.repository.PurchaseRequestRepository;
 import com.zaqsa.hospital.inventory.repository.VendorRepository;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class ProcurementService {
     private final VendorRepository vendorRepository;
     private final PurchaseRequestRepository purchaseRequestRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
+    private final TenantGuard tenantGuard;
 
     public VendorDto createVendor(VendorDto dto) {
         Long tenantId = TenantContext.requireTenantIdLong();
@@ -69,6 +71,9 @@ public class ProcurementService {
 
     public PurchaseRequestDto createPurchaseRequest(PurchaseRequestCreateDto dto) {
         Long tenantId = TenantContext.requireTenantIdLong();
+        if (dto.getBranchId() != null) {
+            tenantGuard.verifyBranchAccess(dto.getBranchId());
+        }
         PurchaseRequest pr = PurchaseRequest.builder()
                 .tenantId(tenantId)
                 .branchId(dto.getBranchId())

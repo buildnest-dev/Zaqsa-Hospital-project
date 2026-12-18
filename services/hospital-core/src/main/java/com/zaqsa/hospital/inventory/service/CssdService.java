@@ -8,6 +8,7 @@ import com.zaqsa.hospital.inventory.exception.BusinessRuleViolationException;
 import com.zaqsa.hospital.inventory.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.inventory.repository.CssdCycleRepository;
 import com.zaqsa.hospital.shared.config.RabbitMQConfig;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ public class CssdService {
 
     private final CssdCycleRepository cssdCycleRepository;
     private final RabbitMQConfig.SafeRabbitPublisher rabbitPublisher;
+    private final TenantGuard tenantGuard;
 
     @Value("${zaqsa.inventory.rabbitmq.exchange:inventory.events}")
     private String exchangeName;
@@ -35,6 +37,7 @@ public class CssdService {
     private String cssdRecalledRoutingKey;
 
     public CssdCycleDto collectSet(CssdCycleCreateDto dto) {
+        tenantGuard.verifyBranchAccess(dto.getBranchId());
         CssdCycle cycle = CssdCycle.builder()
                 .branchId(dto.getBranchId())
                 .setName(dto.getSetName())
@@ -110,6 +113,7 @@ public class CssdService {
 
     @Transactional(readOnly = true)
     public List<CssdCycleDto> listCycles(Long branchId, CssdCycle.Status status) {
+        tenantGuard.verifyBranchAccess(branchId);
         List<CssdCycle> cycles = status != null
                 ? cssdCycleRepository.findByBranchIdAndStatusOrderByCollectedAtDesc(branchId, status)
                 : cssdCycleRepository.findByBranchIdOrderByCollectedAtDesc(branchId);
@@ -117,8 +121,10 @@ public class CssdService {
     }
 
     private CssdCycle findCycle(Long id) {
-        return cssdCycleRepository.findById(id)
+        CssdCycle cycle = cssdCycleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("CssdCycle", id));
+        tenantGuard.verifyBranchAccess(cycle.getBranchId());
+        return cycle;
     }
 
     private CssdCycleDto toDto(CssdCycle c) {

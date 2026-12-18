@@ -166,6 +166,16 @@ public class GatewayRbacPolicy {
         // Notifications
         r.add(rule("/notifications", null, null, union(ADMIN, "SYSTEM")));
 
+        // Health, error dispatch, metrics, actuator, and API docs (explicit rules before default-deny)
+        r.add(rule("/health", null, Set.of("GET"), List.of("*")));
+        r.add(rule("/actuator/health", null, Set.of("GET"), List.of("*")));
+        r.add(rule("/actuator", null, null, List.of("SUPER_ADMIN")));
+        r.add(rule("/metrics", null, Set.of("GET"), union(ADMIN, "SUPER_ADMIN")));
+        r.add(rule("/error", null, null, List.of("*")));
+        r.add(rule("/swagger-ui", null, null, union(ADMIN, "SUPER_ADMIN")));
+        r.add(rule("/v3/api-docs", null, null, union(ADMIN, "SUPER_ADMIN")));
+        r.add(rule("/api-docs", null, null, union(ADMIN, "SUPER_ADMIN")));
+
         this.rules = List.copyOf(r);
     }
 
@@ -180,7 +190,7 @@ public class GatewayRbacPolicy {
             }
             return userRoles.stream().anyMatch(role -> rule.roles().contains(role.toUpperCase()));
         }
-        return true;
+        return false;
     }
 
     public Optional<String> resolveRequiredFeature(String path) {

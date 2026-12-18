@@ -1,5 +1,6 @@
 package com.zaqsa.hospital.shared.config;
 
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,11 +42,13 @@ public class ExternalServiceProxyController {
     private final String aiServiceUrl;
     private final String reportServiceUrl;
     private final String notificationServiceUrl;
+    private final TenantGuard tenantGuard;
 
     public ExternalServiceProxyController(
             @Value("${hospital.external.ai-service-url:http://ai-service:8093}") String aiServiceUrl,
             @Value("${hospital.external.report-service-url:}") String reportServiceUrl,
-            @Value("${hospital.external.notification-service-url:http://notification-service:8092}") String notificationServiceUrl) {
+            @Value("${hospital.external.notification-service-url:http://notification-service:8092}") String notificationServiceUrl,
+            TenantGuard tenantGuard) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(90_000);
         requestFactory.setReadTimeout(90_000);
@@ -53,6 +56,7 @@ public class ExternalServiceProxyController {
         this.aiServiceUrl = trimTrailingSlash(aiServiceUrl);
         this.reportServiceUrl = trimTrailingSlash(reportServiceUrl);
         this.notificationServiceUrl = trimTrailingSlash(notificationServiceUrl);
+        this.tenantGuard = tenantGuard;
     }
 
     @RequestMapping({"/ai", "/ai/**"})
@@ -90,6 +94,8 @@ public class ExternalServiceProxyController {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(errorJson.getBytes());
         }
+
+        validateScopeParams(request);
 
         String query = request.getQueryString();
         String targetUrl = baseUrl + targetPath + (query != null && !query.isBlank() ? "?" + query : "");
@@ -137,6 +143,32 @@ public class ExternalServiceProxyController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(errorJson.getBytes());
+        }
+    }
+
+    private void validateScopeParams(HttpServletRequest request) {
+        for (String param : List.of("tenant_id", "tenantId")) {
+            Long parsed = parseOptionalLong(request.getParameter(param), param);
+            if (parsed != null) {
+                tenantGuard.resolveTenantId(parsed);
+            }
+        }
+        for (String param : List.of("branch_id", "branchId")) {
+            Long parsed = parseOptionalLong(request.getParameter(param), param);
+            if (parsed != null) {
+                tenantGuard.verifyBranchAccess(parsed);
+            }
+        }
+    }
+
+    private Long parseOptionalLong(String raw, String name) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Invalid numeric value for " + name);
         }
     }
 

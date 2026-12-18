@@ -13,6 +13,7 @@ import com.zaqsa.hospital.radiology.exception.InvalidStateTransitionException;
 import com.zaqsa.hospital.radiology.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.radiology.repository.RadiologyOrderRepository;
 import com.zaqsa.hospital.radiology.repository.RadiologyReportRepository;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import io.minio.MinioClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -187,8 +188,10 @@ public class RadiologyReportService {
     }
 
     private RadiologyReport findReportOrThrow(Long reportId) {
-        return reportRepository.findById(reportId)
+        RadiologyReport report = reportRepository.findById(reportId)
             .orElseThrow(() -> new ResourceNotFoundException("Radiology report not found: " + reportId));
+        orderService.findOrderOrThrow(report.getOrderId());
+        return report;
     }
 
     private String archiveSignedReportToMinio(RadiologyOrder order, RadiologyReport report) {

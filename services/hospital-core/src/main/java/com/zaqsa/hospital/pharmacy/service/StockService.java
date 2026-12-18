@@ -14,6 +14,7 @@ import com.zaqsa.hospital.pharmacy.repository.DrugMasterRepository;
 import com.zaqsa.hospital.pharmacy.repository.StockItemRepository;
 import com.zaqsa.hospital.pharmacy.repository.StockLocationRepository;
 import com.zaqsa.hospital.pharmacy.repository.StockMovementRepository;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -37,6 +38,7 @@ public class StockService {
     private final StockMovementRepository stockMovementRepository;
     private final DrugMasterRepository drugMasterRepository;
     private final BranchRepository branchRepository;
+    private final TenantGuard tenantGuard;
 
     @Transactional
     public List<StockLocation> getLocations() {
@@ -76,21 +78,30 @@ public class StockService {
     @Transactional(readOnly = true)
     public Page<StockItemDto> getStock(Long locationId, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
+        if (locationId != null) {
+            StockLocation location = stockLocationRepository.findById(locationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Stock location not found: " + locationId));
+            tenantGuard.verifyBranchAccess(location.getBranchId());
+        }
         return stockItemRepository.findByTenantAndOptionalLocation(tenantId, locationId, pageable)
                 .map(this::toDto);
     }
 
     @Transactional(readOnly = true)
     public Page<StockMovementDto> getMovements(Long stockItemId, Long locationId, Pageable pageable) {
+        Long tenantId = TenantContext.getTenantId();
         if (stockItemId != null) {
-            return stockMovementRepository.findByStockItemIdOrderByPerformedAtDesc(stockItemId, pageable)
-                    .map(this::toMovementDto);
+            StockItem item = stockItemRepository.findById(stockItemId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Stock item not found: " + stockItemId));
+            tenantGuard.verifyBranchAccess(item.getLocation().getBranchId());
         }
         if (locationId != null) {
-            return stockMovementRepository.findByLocationIdOrderByPerformedAtDesc(locationId, pageable)
-                    .map(this::toMovementDto);
+            StockLocation location = stockLocationRepository.findById(locationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Stock location not found: " + locationId));
+            tenantGuard.verifyBranchAccess(location.getBranchId());
         }
-        return stockMovementRepository.findAll(pageable).map(this::toMovementDto);
+        return stockMovementRepository.findByTenantAndFilters(tenantId, stockItemId, locationId, pageable)
+                .map(this::toMovementDto);
     }
 
     @Transactional
@@ -203,6 +214,7 @@ public class StockService {
 
         StockItem item = stockItemRepository.findById(request.getStockItemId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stock item not found: " + request.getStockItemId()));
+        tenantGuard.verifyBranchAccess(item.getLocation().getBranchId());
 
         int newQty = item.getQuantity() + request.getQuantityDelta();
         if (newQty < 0) {
@@ -243,6 +255,7 @@ public class StockService {
 
         StockItem item = stockItemRepository.findById(stockItemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock item not found: " + stockItemId));
+        tenantGuard.verifyBranchAccess(item.getLocation().getBranchId());
 
         item.setQuantity(item.getQuantity() + quantity);
         StockItem saved = stockItemRepository.save(item);

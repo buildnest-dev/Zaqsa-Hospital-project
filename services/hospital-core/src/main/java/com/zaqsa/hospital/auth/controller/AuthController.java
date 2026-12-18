@@ -6,6 +6,7 @@ import com.zaqsa.hospital.auth.repository.UserRepository;
 import com.zaqsa.hospital.auth.service.AuthService;
 import com.zaqsa.hospital.auth.service.MfaService;
 import com.zaqsa.hospital.auth.service.SubscriptionService;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +32,7 @@ public class AuthController {
     private final MfaService mfaService;
     private final SubscriptionService subscriptionService;
     private final UserRepository userRepository;
+    private final TenantGuard tenantGuard;
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate user and issue JWT + refresh token")
@@ -67,6 +69,10 @@ public class AuthController {
     @PostMapping("/register")
     @Operation(summary = "Register a new user in a tenant")
     public ResponseEntity<UserDto> register(@Valid @RequestBody RegisterUserRequest request) {
+        request.setTenantId(tenantGuard.resolveTenantId(request.getTenantId()));
+        if (request.getBranchId() != null) {
+            tenantGuard.verifyBranchAccess(request.getBranchId());
+        }
         UserDto created = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

@@ -59,7 +59,8 @@ public interface StockItemRepository extends JpaRepository<StockItem, Long> {
     List<StockItem> findBelowReorderLevel(@Param("tenantId") Long tenantId);
 
     @Query("SELECT s FROM StockItem s JOIN FETCH s.location LEFT JOIN FETCH s.drug " +
-           "WHERE (s.drug IS NULL OR s.drug.tenantId = :tenantId) " +
+           "WHERE (s.drug.tenantId = :tenantId OR EXISTS " +
+           "(SELECT 1 FROM Branch b WHERE b.id = s.location.branchId AND b.tenantId = :tenantId)) " +
            "AND s.quantity > 0 AND s.expiryDate IS NOT NULL AND s.expiryDate < :today")
     List<StockItem> findExpiredWithPositiveQuantity(@Param("tenantId") Long tenantId,
                                                     @Param("today") LocalDate today);

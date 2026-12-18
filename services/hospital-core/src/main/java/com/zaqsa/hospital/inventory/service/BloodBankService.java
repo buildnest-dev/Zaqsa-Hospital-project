@@ -10,6 +10,7 @@ import com.zaqsa.hospital.inventory.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.inventory.repository.BloodDonationRepository;
 import com.zaqsa.hospital.inventory.repository.BloodUnitRepository;
 import com.zaqsa.hospital.shared.config.RabbitMQConfig;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,7 @@ public class BloodBankService {
     private final BloodDonationRepository donationRepository;
     private final BloodUnitRepository unitRepository;
     private final RabbitMQConfig.SafeRabbitPublisher rabbitPublisher;
+    private final TenantGuard tenantGuard;
 
     @Value("${zaqsa.inventory.rabbitmq.exchange:inventory.events}")
     private String exchangeName;
@@ -43,6 +45,7 @@ public class BloodBankService {
     private String bloodIssuedRoutingKey;
 
     public BloodDonationDto screenAndCollectDonation(BloodDonationCreateDto dto) {
+        tenantGuard.verifyBranchAccess(dto.getBranchId());
         if (dto.getHemoglobin() != null && dto.getHemoglobin().compareTo(MIN_HEMOGLOBIN) < 0) {
             throw new BusinessRuleViolationException("Donor hemoglobin (" + dto.getHemoglobin() + " g/dL) is below minimum threshold of 12.5 g/dL");
         }
@@ -69,6 +72,7 @@ public class BloodBankService {
     public BloodDonationDto recordTestingResult(Long donationId, boolean passed) {
         BloodDonation donation = donationRepository.findById(donationId)
                 .orElseThrow(() -> new ResourceNotFoundException("BloodDonation", donationId));
+        tenantGuard.verifyBranchAccess(donation.getBranchId());
 
         if (donation.getStatus() != BloodDonation.Status.COLLECTED && donation.getStatus() != BloodDonation.Status.TESTING) {
             throw new BusinessRuleViolationException("Donation must be COLLECTED or TESTING to record test results. Current: " + donation.getStatus());
@@ -81,6 +85,7 @@ public class BloodBankService {
     public BloodUnitDto createBloodUnit(BloodUnitCreateDto dto) {
         BloodDonation donation = donationRepository.findById(dto.getDonationId())
                 .orElseThrow(() -> new ResourceNotFoundException("BloodDonation", dto.getDonationId()));
+        tenantGuard.verifyBranchAccess(donation.getBranchId());
 
         if (donation.getStatus() != BloodDonation.Status.CLEARED) {
             throw new BusinessRuleViolationException("Blood unit can only be created from a CLEARED donation. Current status: " + donation.getStatus());
@@ -116,6 +121,7 @@ public class BloodBankService {
     public BloodUnitDto issueBloodUnit(Long unitId, BloodUnitIssueDto dto) {
         BloodUnit unit = unitRepository.findById(unitId)
                 .orElseThrow(() -> new ResourceNotFoundException("BloodUnit", unitId));
+        tenantGuard.verifyBranchAccess(unit.getBranchId());
 
         if (unit.getExpiryDate().isBefore(LocalDate.now())) {
             unit.setStatus(BloodUnit.Status.EXPIRED);
@@ -155,6 +161,7 @@ public class BloodBankService {
 
     @Transactional(readOnly = true)
     public List<BloodUnitDto> listAvailableUnits(Long branchId, String bloodGroup) {
+        tenantGuard.verifyBranchAccess(branchId);
         if (bloodGroup != null && !bloodGroup.isBlank()) {
             BloodGroup bg = BloodGroup.fromCode(bloodGroup);
             return unitRepository.findByBranchIdAndBloodGroupAndStatusAndExpiryDateAfter(

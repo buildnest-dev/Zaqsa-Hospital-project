@@ -8,6 +8,7 @@ import com.zaqsa.hospital.inventory.exception.BusinessRuleViolationException;
 import com.zaqsa.hospital.inventory.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.inventory.repository.HousekeepingTaskRepository;
 import com.zaqsa.hospital.shared.config.RabbitMQConfig;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,7 @@ public class HousekeepingService {
 
     private final HousekeepingTaskRepository taskRepository;
     private final RabbitMQConfig.SafeRabbitPublisher rabbitPublisher;
+    private final TenantGuard tenantGuard;
 
     @Value("${zaqsa.inventory.rabbitmq.exchange:inventory.events}")
     private String exchangeName;
@@ -34,6 +36,7 @@ public class HousekeepingService {
     private String bedReleasedRoutingKey;
 
     public HousekeepingTaskDto createTask(HousekeepingTaskCreateDto dto) {
+        tenantGuard.verifyBranchAccess(dto.getBranchId());
         HousekeepingTask task = HousekeepingTask.builder()
                 .branchId(dto.getBranchId())
                 .location(dto.getLocation())
@@ -102,6 +105,7 @@ public class HousekeepingService {
 
     @Transactional(readOnly = true)
     public List<HousekeepingTaskDto> listTasks(Long branchId, HousekeepingTask.Status status) {
+        tenantGuard.verifyBranchAccess(branchId);
         List<HousekeepingTask> tasks = status != null
                 ? taskRepository.findByBranchIdAndStatusOrderByCreatedAtDesc(branchId, status)
                 : taskRepository.findByBranchIdOrderByCreatedAtDesc(branchId);
@@ -109,8 +113,10 @@ public class HousekeepingService {
     }
 
     private HousekeepingTask findTask(Long id) {
-        return taskRepository.findById(id)
+        HousekeepingTask task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HousekeepingTask", id));
+        tenantGuard.verifyBranchAccess(task.getBranchId());
+        return task;
     }
 
     private HousekeepingTaskDto toDto(HousekeepingTask t) {

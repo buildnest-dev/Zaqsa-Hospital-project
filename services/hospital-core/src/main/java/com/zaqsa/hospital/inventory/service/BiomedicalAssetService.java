@@ -6,6 +6,7 @@ import com.zaqsa.hospital.inventory.entity.BiomedicalAsset;
 import com.zaqsa.hospital.inventory.exception.BusinessRuleViolationException;
 import com.zaqsa.hospital.inventory.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.inventory.repository.BiomedicalAssetRepository;
+import com.zaqsa.hospital.shared.security.TenantGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,8 +22,10 @@ import java.util.List;
 public class BiomedicalAssetService {
 
     private final BiomedicalAssetRepository assetRepository;
+    private final TenantGuard tenantGuard;
 
     public BiomedicalAssetDto registerAsset(BiomedicalAssetCreateDto dto) {
+        tenantGuard.verifyBranchAccess(dto.getBranchId());
         assetRepository.findByBranchIdAndAssetCode(dto.getBranchId(), dto.getAssetCode())
                 .ifPresent(existing -> {
                     throw new BusinessRuleViolationException("Asset code already exists in branch: " + dto.getAssetCode());
@@ -81,6 +84,7 @@ public class BiomedicalAssetService {
 
     @Transactional(readOnly = true)
     public List<BiomedicalAssetDto> listAssets(Long branchId, BiomedicalAsset.Status status) {
+        tenantGuard.verifyBranchAccess(branchId);
         List<BiomedicalAsset> assets = status != null
                 ? assetRepository.findByBranchIdAndStatus(branchId, status)
                 : assetRepository.findByBranchIdOrderByAssetNameAsc(branchId);
@@ -88,8 +92,10 @@ public class BiomedicalAssetService {
     }
 
     private BiomedicalAsset findAsset(Long id) {
-        return assetRepository.findById(id)
+        BiomedicalAsset asset = assetRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("BiomedicalAsset", id));
+        tenantGuard.verifyBranchAccess(asset.getBranchId());
+        return asset;
     }
 
     private BiomedicalAssetDto toDto(BiomedicalAsset a) {
