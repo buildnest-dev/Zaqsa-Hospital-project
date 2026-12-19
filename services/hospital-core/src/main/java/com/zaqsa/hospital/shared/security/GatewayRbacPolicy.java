@@ -181,9 +181,9 @@ public class GatewayRbacPolicy {
         r.add(rule("/actuator", null, null, List.of("SUPER_ADMIN")));
         r.add(rule("/metrics", null, Set.of("GET"), union(ADMIN, "SUPER_ADMIN")));
         r.add(rule("/error", null, null, List.of("*")));
-        r.add(rule("/swagger-ui", null, null, union(ADMIN, "SUPER_ADMIN")));
-        r.add(rule("/v3/api-docs", null, null, union(ADMIN, "SUPER_ADMIN")));
-        r.add(rule("/api-docs", null, null, union(ADMIN, "SUPER_ADMIN")));
+        r.add(rule("/swagger-ui", null, null, List.of("SUPER_ADMIN")));
+        r.add(rule("/v3/api-docs", null, null, List.of("SUPER_ADMIN")));
+        r.add(rule("/api-docs", null, null, List.of("SUPER_ADMIN")));
 
         this.rules = List.copyOf(r);
     }

@@ -104,6 +104,9 @@ class TenantGuardAndRbacTest {
         assertFalse(rbacPolicy.isAuthorized("/metrics", "GET", List.of("DOCTOR")));
         assertTrue(rbacPolicy.isAuthorized("/error", "GET", List.of("DOCTOR")));
         assertFalse(rbacPolicy.isAuthorized("/swagger-ui/index.html", "GET", List.of("DOCTOR")));
-        assertTrue(rbacPolicy.isAuthorized("/swagger-ui/index.html", "GET", List.of("HOSPITAL_ADMIN")));
+        assertFalse(rbacPolicy.isAuthorized("/swagger-ui/index.html", "GET", List.of("HOSPITAL_ADMIN")));
+        assertTrue(rbacPolicy.isAuthorized("/swagger-ui/index.html", "GET", List.of("SUPER_ADMIN")));
+        assertFalse(rbacPolicy.isAuthorized("/v3/api-docs", "GET", List.of("HOSPITAL_ADMIN")));
+        assertTrue(rbacPolicy.isAuthorized("/v3/api-docs", "GET", List.of("SUPER_ADMIN")));
     }
 }

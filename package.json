@@ -4,9 +4,11 @@
   "description": "ZAQSA Hospital OS root workspace scripts",
   "scripts": {
     "seed:demo": "node scripts/seed-demo.mjs",
-    "check": "npm --prefix frontend run check && node --check services/api-gateway/index.js && node --check services/api-gateway/rbac.js && node --check services/notification-service/index.js && node --check scripts/seed-demo.mjs && python -m py_compile services/ai-service/main.py services/report-service/main.py && mvn -f services/appointment-service/pom.xml test"
+    "seed:second-demo": "node scripts/seed-second-demo.mjs",
+    "check": "npm --prefix frontend run check && node --check services/api-gateway/index.js && node --check services/api-gateway/rbac.js && node --check services/notification-service/index.js && node --check scripts/seed-demo.mjs && node --check scripts/seed-second-demo.mjs && python -m py_compile services/ai-service/main.py services/report-service/main.py && mvn -f services/appointment-service/pom.xml test"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "mysql2": "^3.11.5"
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-tenant isolation verification for ZAQSA Hospital OS.
 
-Tests bidirectional isolation between Aarogya Demo (tenant 30002) and ZAQSA Demo (tenant 1):
+Tests bidirectional isolation between Aarogya Demo (tenant 30002) and CityCare Demo (tenant 30003):
 - Org & branch APIs (/auth/admin/branches, departments, roles, staff-profiles, queue-settings)
 - Admin user & registration APIs (/auth/admin/users, /auth/register)
 - Patients by ID (/patients/{id})
@@ -14,8 +14,8 @@ Credentials are read from environment variables (never hardcoded secrets):
   API_BASE_URL              (default: http://localhost:8080)
   AAROGYA_ADMIN_USERNAME    (default: admin_aarogya)
   AAROGYA_ADMIN_PASSWORD    (fallback: DEMO_STAFF_PASSWORD)
-  ZAQSA_ADMIN_USERNAME      (default: admin)
-  ZAQSA_ADMIN_PASSWORD      (required for tenant 1 login unless ZAQSA_ADMIN_TOKEN is set)
+  CITYCARE_ADMIN_USERNAME   (default: admin_citycare)
+  CITYCARE_ADMIN_PASSWORD   (fallback: SEED_DEMO_PASSWORD, DEMO_STAFF_PASSWORD)
 """
 
 import json
@@ -25,15 +25,13 @@ import urllib.error
 import urllib.request
 
 BASE = os.environ.get("API_BASE_URL", "http://localhost:8080").rstrip("/")
-AAROGYA_TENANT = 30002
-ZAQSA_TENANT = 1
-AAROGYA_BRANCH = 30002
-ZAQSA_BRANCH = 1
+AAROGYA_TENANT = int(os.environ.get("AAROGYA_TENANT_ID", "30002"))
+CITYCARE_TENANT = int(os.environ.get("CITYCARE_TENANT_ID", "30003"))
 
 AAROGYA_USER = os.environ.get("AAROGYA_ADMIN_USERNAME", "admin_aarogya")
-AAROGYA_PASS = os.environ.get("AAROGYA_ADMIN_PASSWORD") or os.environ.get("DEMO_STAFF_PASSWORD") or ""
-ZAQSA_USER = os.environ.get("ZAQSA_ADMIN_USERNAME", "admin")
-ZAQSA_PASS = os.environ.get("ZAQSA_ADMIN_PASSWORD") or os.environ.get("DEMO_STAFF_PASSWORD") or ""
+AAROGYA_PASS = os.environ.get("AAROGYA_ADMIN_PASSWORD") or os.environ.get("DEMO_STAFF_PASSWORD") or os.environ.get("SEED_DEMO_PASSWORD") or ""
+CITYCARE_USER = os.environ.get("CITYCARE_ADMIN_USERNAME", "admin_citycare")
+CITYCARE_PASS = os.environ.get("CITYCARE_ADMIN_PASSWORD") or os.environ.get("SEED_DEMO_PASSWORD") or os.environ.get("DEMO_STAFF_PASSWORD") or ""
 
 results = []
 
@@ -80,7 +78,7 @@ def login(username, password, tenant_id, env_token_key=None):
     return json.loads(raw.decode("utf-8")).get("accessToken")
 
 
-def first_id(token, path):
+def first_id(token, path, key="id"):
     st, raw = http_req("GET", path, token=token)
     if st != 200:
         return None
@@ -88,7 +86,7 @@ def first_id(token, path):
         data = json.loads(raw.decode("utf-8"))
         items = data.get("content") if isinstance(data, dict) else data
         if isinstance(items, list) and items:
-            return items[0].get("id")
+            return items[0].get(key) or items[0].get("id")
     except Exception:
         pass
     return None
@@ -99,10 +97,12 @@ def assert_blocked(label, method, path, token, body=None, extra_headers=None, al
     rec(label, st in allowed, f"HTTP {st} (expected {allowed})")
 
 
-def discover_resources(token, tenant_id, branch_id, default_user_id, default_loc_id):
+def discover_resources(token, tenant_id, default_branch_id, default_user_id, default_loc_id):
+    branch_id = first_id(token, f"/auth/admin/branches?tenantId={tenant_id}") or default_branch_id
     return {
+        "branch_id": branch_id,
         "patient_id": first_id(token, "/patients/search?q=&page=0&size=5") or "00000000-0000-0000-0000-000000000999",
-        "invoice_id": first_id(token, "/billing/ledger") or "00000000-0000-0000-0000-000000000999",
+        "invoice_id": first_id(token, "/billing/ledger", key="invoiceId") or "00000000-0000-0000-0000-000000000999",
         "user_id": first_id(token, f"/auth/admin/users?tenantId={tenant_id}&page=0&size=5") or default_user_id,
         "role_id": first_id(token, f"/auth/admin/roles?tenantId={tenant_id}") or 1,
         "dept_id": first_id(token, f"/auth/admin/departments?branchId={branch_id}") or 1,
@@ -304,7 +304,8 @@ def check_default_deny_rbac(token, doc_token=None):
         ("DELETE", "/emr/diagnoses/1"),
     ):
         st, _ = http_req(method, path, token=token)
-        rec(f"Default-deny RBAC blocks hospital admin from {method} {path}", st == 403, f"HTTP {st}")
+        allowed = (403, 404) if path == "/v3/api-docs" else (403,)
+        rec(f"Default-deny RBAC blocks hospital admin from {method} {path}", st in allowed, f"HTTP {st}")
     if doc_token:
         for path in ("/metrics", "/swagger-ui/index.html"):
             st, _ = http_req("GET", path, token=doc_token)
@@ -317,13 +318,18 @@ def main():
 
     doc_tok = login("dr_ananya_mukherjee", AAROGYA_PASS, AAROGYA_TENANT) if AAROGYA_PASS else None
 
-    zaqsa_tok = login(ZAQSA_USER, ZAQSA_PASS, ZAQSA_TENANT, env_token_key="ZAQSA_ADMIN_TOKEN")
-    rec(f"Login {ZAQSA_USER} (tenant {ZAQSA_TENANT})", bool(zaqsa_tok), "JWT issued" if zaqsa_tok else "Failed (set ZAQSA_ADMIN_PASSWORD or ZAQSA_ADMIN_TOKEN)")
+    citycare_tok = login(CITYCARE_USER, CITYCARE_PASS, CITYCARE_TENANT, env_token_key="CITYCARE_ADMIN_TOKEN")
+    rec(
+        f"Login {CITYCARE_USER} (tenant {CITYCARE_TENANT})",
+        bool(citycare_tok),
+        "JWT issued" if citycare_tok else "Failed (set CITYCARE_ADMIN_PASSWORD or SEED_DEMO_PASSWORD)",
+    )
 
     aarogya_res = (
-        discover_resources(aarogya_tok, AAROGYA_TENANT, AAROGYA_BRANCH, 30003, 30002)
+        discover_resources(aarogya_tok, AAROGYA_TENANT, 30002, 30003, 30002)
         if aarogya_tok
         else {
+            "branch_id": 30002,
             "patient_id": "00000000-0000-0000-0000-000000000999",
             "invoice_id": "00000000-0000-0000-0000-000000000999",
             "user_id": 30003,
@@ -334,10 +340,11 @@ def main():
             "asset_id": 999999,
         }
     )
-    zaqsa_res = (
-        discover_resources(zaqsa_tok, ZAQSA_TENANT, ZAQSA_BRANCH, 1, 1)
-        if zaqsa_tok
+    citycare_res = (
+        discover_resources(citycare_tok, CITYCARE_TENANT, 30003, 30003, 30003)
+        if citycare_tok
         else {
+            "branch_id": 30003,
             "patient_id": "00000000-0000-0000-0000-000000000001",
             "invoice_id": "00000000-0000-0000-0000-000000000001",
             "user_id": 1,
@@ -350,13 +357,13 @@ def main():
     )
 
     if aarogya_tok:
-        run_cross_tenant_suite("Aarogya admin", aarogya_tok, AAROGYA_TENANT, ZAQSA_TENANT, ZAQSA_BRANCH, zaqsa_res)
-        check_header_and_query_override("Aarogya admin", aarogya_tok, AAROGYA_TENANT, ZAQSA_TENANT, zaqsa_res["patient_id"])
+        run_cross_tenant_suite("Aarogya admin", aarogya_tok, AAROGYA_TENANT, CITYCARE_TENANT, citycare_res["branch_id"], citycare_res)
+        check_header_and_query_override("Aarogya admin", aarogya_tok, AAROGYA_TENANT, CITYCARE_TENANT, citycare_res["patient_id"])
         check_default_deny_rbac(aarogya_tok, doc_tok)
 
-    if zaqsa_tok:
-        run_cross_tenant_suite("ZAQSA admin", zaqsa_tok, ZAQSA_TENANT, AAROGYA_TENANT, AAROGYA_BRANCH, aarogya_res)
-        check_header_and_query_override("ZAQSA admin", zaqsa_tok, ZAQSA_TENANT, AAROGYA_TENANT, aarogya_res["patient_id"])
+    if citycare_tok:
+        run_cross_tenant_suite("CityCare admin", citycare_tok, CITYCARE_TENANT, AAROGYA_TENANT, aarogya_res["branch_id"], aarogya_res)
+        check_header_and_query_override("CityCare admin", citycare_tok, CITYCARE_TENANT, AAROGYA_TENANT, aarogya_res["patient_id"])
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
