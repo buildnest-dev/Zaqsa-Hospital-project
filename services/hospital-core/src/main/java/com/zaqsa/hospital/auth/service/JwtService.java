@@ -19,6 +19,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -63,6 +64,31 @@ public class JwtService {
 
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
+                .issuer(issuer)
+                .claims(claims)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiry))
+                .signWith(key)
+                .compact();
+    }
+
+    /**
+     * Short-lived (1 hour) read-only patient portal JWT with no refresh token.
+     */
+    public String generatePatientAccessToken(Long tenantId, UUID patientId, String uhid) {
+        SecretKey key = requireSigningKey();
+        Instant now = Instant.now();
+        Instant expiry = now.plusSeconds(3600L);
+
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("tenantId", tenantId);
+        claims.put("patientId", patientId.toString());
+        claims.put("uhid", uhid);
+        claims.put("roles", List.of("PATIENT"));
+        claims.put("tokenType", "PATIENT");
+
+        return Jwts.builder()
+                .subject(patientId.toString())
                 .issuer(issuer)
                 .claims(claims)
                 .issuedAt(Date.from(now))

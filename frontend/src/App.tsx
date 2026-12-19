@@ -14,6 +14,8 @@ import PublicBookPage from './pages/PublicBookPage';
 import PublicGetTokenPage from './pages/PublicGetTokenPage';
 import PublicTrackTokenPage from './pages/PublicTrackTokenPage';
 import PublicDisplayPage from './pages/PublicDisplayPage';
+import PatientLoginPage from './pages/PatientLoginPage';
+import PatientPortalPage from './pages/PatientPortalPage';
 import DashboardPage from './pages/DashboardPage';
 import PatientsPage from './pages/PatientsPage';
 import AppointmentsPage from './pages/AppointmentsPage';
@@ -132,6 +134,22 @@ function AppRoutes() {
       <Route path="/display/:doctorId" element={<PublicDisplayPage />} />
       <Route path="/book" element={<PublicBookPage />} />
       <Route path="/login" element={<LoginPage />} />
+
+      {/* Hospital Slug Routes (/h/:slug/...) & Read-Only Patient Portal */}
+      <Route path="/h/:slug" element={<PublicHomePage />} />
+      <Route path="/h/:slug/about" element={<PublicAboutPage />} />
+      <Route path="/h/:slug/doctors" element={<PublicDoctorsPage />} />
+      <Route path="/h/:slug/doctors/:id" element={<PublicDoctorsPage />} />
+      <Route path="/h/:slug/departments" element={<PublicDepartmentsPage />} />
+      <Route path="/h/:slug/departments/:id" element={<PublicDepartmentsPage />} />
+      <Route path="/h/:slug/locations" element={<PublicLocationsPage />} />
+      <Route path="/h/:slug/contact" element={<PublicContactPage />} />
+      <Route path="/h/:slug/token" element={<PublicGetTokenPage />} />
+      <Route path="/h/:slug/track" element={<PublicTrackTokenPage />} />
+      <Route path="/h/:slug/display/:doctorId" element={<PublicDisplayPage />} />
+      <Route path="/h/:slug/book" element={<PublicBookPage />} />
+      <Route path="/h/:slug/patient/login" element={<PatientLoginPage />} />
+      <Route path="/h/:slug/patient" element={<PatientPortalPage />} />
 
       {/* Legacy root staff URLs → redirect to /app/... (preserving query/hash) */}
       <Route path="/superadmin" element={<StaffRedirect to="/app/superadmin" />} />

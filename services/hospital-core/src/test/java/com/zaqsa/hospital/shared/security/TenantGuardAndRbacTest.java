@@ -96,7 +96,8 @@ class TenantGuardAndRbacTest {
     void gatewayRbacPolicyIsDefaultDenyWithExplicitInfrastructureRules() {
         assertFalse(rbacPolicy.isAuthorized("/unknown/endpoint", "GET", List.of("HOSPITAL_ADMIN")));
         assertFalse(rbacPolicy.isAuthorized("/emr/diagnoses/1", "DELETE", List.of("DOCTOR")));
-        assertTrue(rbacPolicy.isAuthorized("/actuator/health", "GET", List.of("PATIENT")));
+        assertTrue(rbacPolicy.isAuthorized("/actuator/health", "GET", List.of("DOCTOR")));
+        assertFalse(rbacPolicy.isAuthorized("/actuator/health", "GET", List.of("PATIENT")));
         assertFalse(rbacPolicy.isAuthorized("/actuator/env", "GET", List.of("HOSPITAL_ADMIN")));
         assertTrue(rbacPolicy.isAuthorized("/actuator/env", "GET", List.of("SUPER_ADMIN")));
         assertTrue(rbacPolicy.isAuthorized("/metrics", "GET", List.of("HOSPITAL_ADMIN")));

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { getHospitalSlug } from '../public/publicUrl';
 
 const BASE_URL =
   import.meta.env.VITE_API_URL ||
@@ -545,7 +546,7 @@ attachColdStartHandlers(publicClient);
 publicClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const qs = new URLSearchParams(window.location.search);
-    const hospital = qs.get('hospital')?.trim();
+    const hospital = getHospitalSlug(window.location.pathname, window.location.search);
     const tenantId = qs.get('tenantId')?.trim();
     if (hospital || tenantId) {
       const nextParams = { ...(config.params || {}) } as Record<string, unknown>;
@@ -589,4 +590,89 @@ export const publicApi = {
     publicClient.post('/public/queue/track', body).then((r) => r.data),
   cancelToken: (body: { tokenId: number; uhid: string; phoneLast4: string; website?: string }) =>
     publicClient.post('/public/queue/cancel', body).then((r) => r.data),
+};
+
+// ── Read-Only Patient Portal (OTP session scoped strictly by hospital slug) ─
+const PATIENT_TOKEN_PREFIX = 'zaqsa_patient_token_v1:';
+
+export function getPatientToken(slug: string): string | null {
+  if (typeof window === 'undefined' || !slug) return null;
+  return window.sessionStorage.getItem(`${PATIENT_TOKEN_PREFIX}${slug}`);
+}
+
+export function setPatientToken(slug: string, token: string): void {
+  if (typeof window === 'undefined' || !slug) return;
+  window.sessionStorage.setItem(`${PATIENT_TOKEN_PREFIX}${slug}`, token);
+}
+
+export function clearPatientToken(slug: string): void {
+  if (typeof window === 'undefined' || !slug) return;
+  window.sessionStorage.removeItem(`${PATIENT_TOKEN_PREFIX}${slug}`);
+}
+
+const patientClient = axios.create({
+  baseURL: BASE_URL,
+  timeout: REQUEST_TIMEOUT_MS,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+attachColdStartHandlers(patientClient);
+
+patientClient.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    const status = error?.response?.status;
+    if (status === 401 || status === 403) {
+      const slug =
+        (error?.config?.headers?.['X-Hospital-Slug'] as string | undefined) ||
+        (typeof window !== 'undefined' ? getHospitalSlug(window.location.pathname, window.location.search) : null);
+      if (slug) {
+        clearPatientToken(slug);
+        if (typeof window !== 'undefined') {
+          const loginUrl = `/h/${encodeURIComponent(slug)}/patient/login`;
+          if (window.location.pathname !== loginUrl) {
+            window.location.href = loginUrl;
+          }
+        }
+      }
+    }
+    return Promise.reject(error);
+  },
+);
+
+function patientHeaders(slug: string) {
+  const token = getPatientToken(slug);
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    'X-Hospital-Slug': slug,
+  };
+}
+
+export const patientPortalApi = {
+  requestOtp: (slug: string, body: { uhid: string; phone: string }) =>
+    publicClient.post(`/public/h/${encodeURIComponent(slug)}/patient/otp/request`, body).then((r) => r.data),
+  verifyOtp: (slug: string, body: { uhid: string; phone: string; otp: string }) =>
+    publicClient.post(`/public/h/${encodeURIComponent(slug)}/patient/otp/verify`, body).then((r) => r.data),
+  getProfile: (slug: string) =>
+    patientClient.get('/patient/profile', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getQueue: (slug: string) =>
+    patientClient.get('/patient/queue', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getAppointments: (slug: string) =>
+    patientClient.get('/patient/appointments', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getReports: (slug: string) =>
+    patientClient.get('/patient/reports', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getLabReport: (slug: string, id: number) =>
+    patientClient.get(`/patient/reports/lab/${id}`, { headers: patientHeaders(slug) }).then((r) => r.data),
+  getRadiologyReport: (slug: string, id: number) =>
+    patientClient.get(`/patient/reports/radiology/${id}`, { headers: patientHeaders(slug) }).then((r) => r.data),
+  getPrescriptions: (slug: string) =>
+    patientClient.get('/patient/prescriptions', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getVisits: (slug: string) =>
+    patientClient.get('/patient/visits', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getVisit: (slug: string, id: string) =>
+    patientClient.get(`/patient/visits/${encodeURIComponent(id)}`, { headers: patientHeaders(slug) }).then((r) => r.data),
+  getBills: (slug: string) =>
+    patientClient.get('/patient/bills', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getBill: (slug: string, id: string) =>
+    patientClient.get(`/patient/bills/${encodeURIComponent(id)}`, { headers: patientHeaders(slug) }).then((r) => r.data),
 };

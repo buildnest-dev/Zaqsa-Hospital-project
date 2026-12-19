@@ -9,5 +9,6 @@ import java.util.Optional;
 public interface TenantRepository extends JpaRepository<Tenant, Long> {
     List<Tenant> findAllByDeletedAtIsNullOrderByIdAsc();
     Optional<Tenant> findByIdAndDeletedAtIsNull(Long id);
+    Optional<Tenant> findBySlugIgnoreCaseAndDeletedAtIsNull(String slug);
     boolean existsBySlug(String slug);
 }

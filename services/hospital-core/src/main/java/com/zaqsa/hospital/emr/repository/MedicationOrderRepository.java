@@ -17,4 +17,6 @@ public interface MedicationOrderRepository extends JpaRepository<MedicationOrder
     List<MedicationOrder> findByEncounterIdAndTenantIdOrderByOrderedAtDesc(UUID encounterId, String tenantId);
 
     List<MedicationOrder> findByEncounterIdAndTenantIdAndStatus(UUID encounterId, String tenantId, MedStatus status);
+
+    List<MedicationOrder> findByPatientIdAndTenantIdOrderByOrderedAtDesc(UUID patientId, String tenantId);
 }

@@ -15,6 +15,19 @@ import {
   Wind,
 } from 'lucide-react';
 
+export function getHospitalSlugFromPath(pathname?: string): string | null {
+  if (typeof window === 'undefined' && !pathname) return null;
+  const rawPath = pathname ?? window.location.pathname;
+  const match = rawPath.match(/^\/h\/([^/]+)(?:\/|$)/i);
+  if (!match) return null;
+  try {
+    const decoded = decodeURIComponent(match[1]).trim();
+    return decoded || null;
+  } catch {
+    return match[1].trim() || null;
+  }
+}
+
 export function getHospitalSlugFromSearch(search?: string): string | null {
   if (typeof window === 'undefined' && !search) return null;
   const rawSearch = search ?? window.location.search;
@@ -23,17 +36,36 @@ export function getHospitalSlugFromSearch(search?: string): string | null {
   return slug ? slug : null;
 }
 
-export function withHospitalParam(to: string, slug?: string | null): string {
-  const effectiveSlug = slug === undefined ? getHospitalSlugFromSearch() : slug;
-  if (!effectiveSlug || !to.startsWith('/')) return to;
+export function getHospitalSlug(pathname?: string, search?: string): string | null {
+  return getHospitalSlugFromPath(pathname) ?? getHospitalSlugFromSearch(search);
+}
+
+export function withHospitalParam(to: string, slug?: string | null, pathname?: string): string {
+  if (!to.startsWith('/')) return to;
+  const currentPath = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '');
+  const pathSlug = getHospitalSlugFromPath(currentPath);
+  const effectiveSlug = slug === undefined ? getHospitalSlug(currentPath) : slug;
+  if (!effectiveSlug) return to;
+
+  if (pathSlug) {
+    if (to.startsWith('/h/')) return to;
+    const suffix = to === '/' ? '' : to;
+    return `/h/${encodeURIComponent(pathSlug)}${suffix}`;
+  }
+
   const [pathAndQuery, hash = ''] = to.split('#');
-  const [pathname, existingQuery = ''] = pathAndQuery.split('?');
+  const [targetPath, existingQuery = ''] = pathAndQuery.split('?');
   const params = new URLSearchParams(existingQuery);
   if (!params.has('hospital')) {
     params.set('hospital', effectiveSlug);
   }
   const qs = params.toString();
-  return `${pathname}${qs ? `?${qs}` : ''}${hash ? `#${hash}` : ''}`;
+  return `${targetPath}${qs ? `?${qs}` : ''}${hash ? `#${hash}` : ''}`;
+}
+
+export function getPatientLoginPath(slug?: string | null): string {
+  const safeSlug = (slug || 'aarogya-demo').trim();
+  return `/h/${encodeURIComponent(safeSlug)}/patient/login`;
 }
 
 export function renderDepartmentIcon(iconKey?: string | null, size = 17): React.ReactNode {

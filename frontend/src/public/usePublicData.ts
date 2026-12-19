@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { publicApi } from '../lib/api';
-import { getHospitalSlugFromSearch, withHospitalParam } from './publicUrl';
+import { getHospitalSlug, withHospitalParam } from './publicUrl';
 import {
   DEFAULT_AAROGYA_DEPARTMENTS,
   DEFAULT_AAROGYA_DOCTORS,
@@ -224,12 +224,13 @@ export interface PublicSlot {
 
 export function useHospitalSlug(): string | null {
   const location = useLocation();
-  return getHospitalSlugFromSearch(location.search);
+  return getHospitalSlug(location.pathname, location.search);
 }
 
 function useTenantScope(): { slug: string; tenantId: string; isDefaultAarogya: boolean } {
   const location = useLocation();
-  const slug = getHospitalSlugFromSearch(location.search) ?? 'default';
+  const explicitSlug = getHospitalSlug(location.pathname, location.search);
+  const slug = explicitSlug ?? 'default';
   const rawTenantId = new URLSearchParams(location.search).get('tenantId')?.trim() || '';
   const isDefaultAarogya =
     (slug === 'default' || slug === 'aarogya-demo') &&
@@ -268,9 +269,9 @@ export function usePublicHref(): (to: string) => string {
 export function usePublicHospital() {
   const scope = useTenantScope();
   const key = cacheKey(scope, 'hospital');
-  const fallback =
-    readPublicCache<PublicHospitalResponse>(key) ??
-    (scope.isDefaultAarogya ? DEFAULT_AAROGYA_HOSPITAL : undefined);
+  const fallback = scope.isDefaultAarogya
+    ? readPublicCache<PublicHospitalResponse>(key) ?? DEFAULT_AAROGYA_HOSPITAL
+    : readPublicCache<PublicHospitalResponse>(key);
 
   return useQuery<PublicHospitalResponse>({
     queryKey: ['public-hospital', scope.slug, scope.tenantId],
@@ -280,6 +281,7 @@ export function usePublicHospital() {
       return data;
     },
     placeholderData: fallback,
+    retry: (failureCount, err) => ((err as { response?: { status?: number } })?.response?.status === 404 ? false : failureCount < 1),
   });
 }
 

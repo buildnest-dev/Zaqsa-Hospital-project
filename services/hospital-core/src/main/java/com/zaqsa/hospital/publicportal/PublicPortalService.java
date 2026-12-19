@@ -116,8 +116,9 @@ public class PublicPortalService {
             sub = rawHost.split("\\.")[0];
         }
 
+        boolean explicitHospitalSlug = hospitalParam != null && !hospitalParam.isBlank();
         String slugHint = "";
-        if (hospitalParam != null && !hospitalParam.isBlank()) {
+        if (explicitHospitalSlug) {
             slugHint = hospitalParam.trim().toLowerCase(Locale.ROOT);
         } else if (!sub.isEmpty() && !Set.of("www", "app", "api").contains(sub)) {
             slugHint = sub;
@@ -131,6 +132,13 @@ public class PublicPortalService {
                 if (t.getSlug() != null && t.getSlug().trim().equalsIgnoreCase(targetSlug)) {
                     return t.getId();
                 }
+            }
+            if (explicitHospitalSlug) {
+                throw new HospitalDomainException(
+                        HttpStatus.NOT_FOUND,
+                        "Hospital Not Found",
+                        "Hospital not found"
+                );
             }
         }
 

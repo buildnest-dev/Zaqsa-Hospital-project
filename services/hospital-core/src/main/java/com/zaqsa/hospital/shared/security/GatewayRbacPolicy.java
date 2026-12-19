@@ -103,6 +103,15 @@ public class GatewayRbacPolicy {
         r.add(rule("/hr/payroll", null, null, union(ADMIN, "OWNER", "HR", "HR_ADMIN", "FINANCE_ADMIN", "PAYROLL_ADMIN")));
         r.add(rule("/hr", null, null, union(ADMIN, "OWNER", "HR", "HR_ADMIN", "DEPARTMENT_HEAD")));
 
+        // Read-only Patient Portal endpoints (isolated from staff roles)
+        r.add(rule("/patient/profile", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/queue", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/appointments", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/reports", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/prescriptions", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/visits", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/bills", null, Set.of("GET"), List.of("PATIENT")));
+
         // Module 06 & 09: EMR
         r.add(rule("/emr/notes", null, Set.of("POST", "PUT", "PATCH"), unionAll(ADMIN, CLINICAL_LEAD, List.of("EMERGENCY", "ICU_STAFF", "EMR_AMENDER"))));
         r.add(rule("/emr/medication-orders", null, Set.of("POST", "PUT", "PATCH"), unionAll(ADMIN, CLINICAL_LEAD, List.of("ICU_STAFF"))));
@@ -110,11 +119,11 @@ public class GatewayRbacPolicy {
         r.add(rule("/emr/vitals", null, Set.of("POST", "PUT"), unionAll(ADMIN, CLINICAL_LEAD, List.of("NURSE", "EMERGENCY", "ICU_STAFF"))));
         r.add(rule("/emr/diagnoses", null, Set.of("POST", "PUT"), unionAll(ADMIN, CLINICAL_LEAD, List.of("EMERGENCY", "ICU_STAFF"))));
         r.add(rule("/emr/encounters", null, Set.of("POST", "PUT", "PATCH"), unionAll(ADMIN, CLINICAL_LEAD, List.of("NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR", "RECEPTIONIST"))));
-        r.add(rule("/emr", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR", "PHARMACIST", "PATIENT"))));
+        r.add(rule("/emr", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR", "PHARMACIST"))));
 
         // Module 05 & 18: Patient Registry
         r.add(rule("/patients", null, Set.of("POST", "PUT", "PATCH", "DELETE"), unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
-        r.add(rule("/patients", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("OWNER", "RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR", "PHARMACIST", "LAB_TECH", "RADIOLOGIST", "BILLING", "CLAIMS", "PATIENT"))));
+        r.add(rule("/patients", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("OWNER", "RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR", "PHARMACIST", "LAB_TECH", "RADIOLOGIST", "BILLING", "CLAIMS"))));
 
         // Module 05: Appointments, Slots & OPD Token Queue
         r.add(rule("/queue/public", null, null, Collections.emptyList()));
@@ -128,15 +137,15 @@ public class GatewayRbacPolicy {
         r.add(rule("/queue", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("OWNER", "RECEPTIONIST", "NURSE", "EMERGENCY"))));
         r.add(rule("/slots", null, Set.of("POST", "DELETE", "PUT"), unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST"))));
         r.add(rule("/slots", null, Set.of("GET"), List.of("*")));
-        r.add(rule("/appointments", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "PATIENT"))));
+        r.add(rule("/appointments", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY"))));
 
         // Module 08, 10, 14: IPD, ICU & OT
         r.add(rule("/ipd/surgeries", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("SURGEON", "OT_COORDINATOR", "OT_STAFF", "ANESTHETIST", "NURSE"))));
         r.add(rule("/ipd", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("ADMISSION_CLERK", "NURSE", "ICU_STAFF", "EMERGENCY", "OT_COORDINATOR"))));
 
         // Module 15 & 16: Billing & Claims
-        r.add(rule("/billing/payments", null, Set.of("POST"), union(ADMIN, "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "PATIENT")));
-        r.add(rule("/billing/invoices", null, Set.of("GET"), union(ADMIN, "OWNER", "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "CLAIMS", "PATIENT")));
+        r.add(rule("/billing/payments", null, Set.of("POST"), union(ADMIN, "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST")));
+        r.add(rule("/billing/invoices", null, Set.of("GET"), union(ADMIN, "OWNER", "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "CLAIMS")));
         r.add(rule("/billing", null, null, union(ADMIN, "OWNER", "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "CLAIMS")));
 
         // Module 13: Pharmacy
@@ -145,12 +154,12 @@ public class GatewayRbacPolicy {
 
         // Module 11: Laboratory LIMS
         r.add(rule("/lab/orders", null, Set.of("POST"), unionAll(ADMIN, CLINICAL_LEAD, List.of("LAB_TECH", "PATHOLOGIST", "NURSE", "EMERGENCY", "ICU_STAFF"))));
-        r.add(rule("/lab", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("LAB_TECH", "PATHOLOGIST", "NURSE", "EMERGENCY", "ICU_STAFF", "PATIENT"))));
+        r.add(rule("/lab", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("LAB_TECH", "PATHOLOGIST", "NURSE", "EMERGENCY", "ICU_STAFF"))));
         r.add(rule("/lab", null, null, union(ADMIN, "LAB_TECH", "PATHOLOGIST")));
 
         // Module 12: Radiology RIS
         r.add(rule("/radiology/orders", null, Set.of("POST"), unionAll(ADMIN, CLINICAL_LEAD, List.of("RADIOLOGIST", "RADIOLOGY_TECH", "EMERGENCY", "ICU_STAFF"))));
-        r.add(rule("/radiology", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("RADIOLOGIST", "RADIOLOGY_TECH", "NURSE", "EMERGENCY", "ICU_STAFF", "PATIENT"))));
+        r.add(rule("/radiology", null, Set.of("GET"), unionAll(ADMIN, CLINICAL_LEAD, List.of("RADIOLOGIST", "RADIOLOGY_TECH", "NURSE", "EMERGENCY", "ICU_STAFF"))));
         r.add(rule("/radiology", null, null, union(ADMIN, "RADIOLOGIST", "RADIOLOGY_TECH")));
 
         // Module 19, 21, 22, 23, 24, 26: Inventory & Support Services
@@ -180,6 +189,13 @@ public class GatewayRbacPolicy {
     }
 
     public boolean isAuthorized(String path, String method, List<String> userRoles) {
+        if (userRoles == null || userRoles.isEmpty()) {
+            return false;
+        }
+        boolean isPatient = userRoles.stream().anyMatch(r -> "PATIENT".equalsIgnoreCase(r));
+        if (isPatient && !path.startsWith("/patient/")) {
+            return false;
+        }
         String normalizedMethod = method.toUpperCase();
         for (RbacRule rule : rules) {
             if (!rule.matches(path, normalizedMethod)) {

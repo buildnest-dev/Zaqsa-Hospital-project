@@ -4,7 +4,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, X } from 'lucide-react';
 import { ZaqsaLogo, ZaqsaMark } from './ZaqsaLogo';
 import { ServerWakeupBanner } from './ServerWakeupBanner';
-import { usePublicHospital, usePublicHref } from '../public/usePublicData';
+import { usePublicHospital, usePublicHref, useHospitalSlug } from '../public/usePublicData';
+import { getHospitalSlugFromPath, getPatientLoginPath } from '../public/publicUrl';
 import '../public/public.css';
 import clsx from 'clsx';
 
@@ -21,20 +22,31 @@ export default function PublicShell({ children }: { children: React.ReactNode })
   const location = useLocation();
   const navigate = useNavigate();
   const pubHref = usePublicHref();
-  const { data: hospitalData } = usePublicHospital();
+  const activeSlug = useHospitalSlug();
+  const { data: hospitalData, isError: hospitalError, error: hospitalErrObj } = usePublicHospital();
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const hospital = hospitalData?.hospital;
   const branches = hospitalData?.branches ?? [];
-  const hospitalName = hospital?.name || 'Hospital Care Portal';
+  const hospitalName = hospital?.name || (activeSlug ? 'Hospital Portal' : 'Hospital Care Portal');
   const queueMode = Boolean(hospital?.queueMode);
+  const effectivePatientSlug = activeSlug || hospital?.slug || 'aarogya-demo';
+  const patientLoginHref = getPatientLoginPath(effectivePatientSlug);
+  const isHospitalNotFound =
+    Boolean(activeSlug) &&
+    hospitalError &&
+    (hospitalErrObj as { response?: { status?: number } })?.response?.status === 404;
+
+  const strippedPath = getHospitalSlugFromPath(location.pathname)
+    ? location.pathname.replace(/^\/h\/[^/]+/i, '') || '/'
+    : location.pathname;
 
   const isActive = (href: string) =>
     href === '/'
-      ? location.pathname === '/'
-      : location.pathname === href || location.pathname.startsWith(`${href}/`);
+      ? strippedPath === '/'
+      : strippedPath === href || strippedPath.startsWith(`${href}/`);
 
   const handleSearchClick = () => {
     const pill = document.getElementById('pub-home-search');
@@ -170,6 +182,13 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                     </Link>
                   )}
                   <Link
+                    to={patientLoginHref}
+                    className="pub-dropdown-item"
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    Patient Login
+                  </Link>
+                  <Link
                     to={user ? '/app/dashboard' : '/login'}
                     className="pub-dropdown-item"
                     onClick={() => setMoreOpen(false)}
@@ -212,11 +231,12 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                 ...PRIMARY_NAV,
                 ...(queueMode ? [{ label: 'Track My Token', href: '/track' }] : []),
                 { label: 'Contact Us', href: '/contact' },
+                { label: 'Patient Login', href: patientLoginHref },
                 { label: user ? 'Staff Dashboard' : 'Staff Login', href: user ? '/app/dashboard' : '/login' },
               ]).map((item) => (
                 <Link
                   key={item.href}
-                  to={item.href.startsWith('/app') || item.href === '/login' ? item.href : pubHref(item.href)}
+                  to={item.href.startsWith('/app') || item.href === '/login' || item.href.startsWith('/h/') ? item.href : pubHref(item.href)}
                   onClick={() => setMobileOpen(false)}
                   className={clsx(
                     'px-3 py-2.5 rounded-lg text-sm font-medium no-underline',
@@ -240,7 +260,24 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
       <main className="flex-1">
         <ServerWakeupBanner className="max-w-[1200px] mx-auto my-3 px-4" />
-        {children}
+        {isHospitalNotFound ? (
+          <div className="max-w-md mx-auto my-14 px-4">
+            <div className="card text-center space-y-3">
+              <span className="tag">404</span>
+              <h1 className="text-xl font-semibold m-0">Hospital not found</h1>
+              <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
+                No active hospital matches <span className="font-mono">{activeSlug}</span>.
+              </p>
+              <div className="pt-2">
+                <Link to="/" className="btn">
+                  Back to Default Portal
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : (
+          children
+        )}
       </main>
 
       {/* Section 12: Peach Contact Strip (only populated with real tenant/branch data) */}
@@ -323,6 +360,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                 <Link to={pubHref('/track')} className="pub-footer-link">Track My Token</Link>
               )}
               <Link to={pubHref('/locations')} className="pub-footer-link">Branch Locations</Link>
+              <Link to={patientLoginHref} className="pub-footer-link">Patient Login</Link>
             </div>
 
             <div>

@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import PublicShell from '../components/PublicShell';
 import { PUBLIC_CONTENT } from '../public/content.js';
 import {
+  useHospitalSlug,
   usePublicDepartments,
   usePublicDoctors,
   usePublicHospital,
   usePublicHref,
 } from '../public/usePublicData';
-import { renderDepartmentIcon } from '../public/publicUrl';
+import { getPatientLoginPath, renderDepartmentIcon } from '../public/publicUrl';
 import {
   Building2,
   CalendarCheck,
@@ -37,6 +38,7 @@ function doctorInitials(name: string): string {
 export default function PublicHomePage() {
   const navigate = useNavigate();
   const pubHref = usePublicHref();
+  const activeSlug = useHospitalSlug();
   const { data: hospitalData, isLoading: loadingHospital } = usePublicHospital();
   const { data: departments = [], isLoading: loadingDepts, refetch: refetchDepts } = usePublicDepartments();
   const { data: doctors = [], isLoading: loadingDocs, refetch: refetchDocs } = usePublicDoctors();
@@ -44,7 +46,8 @@ export default function PublicHomePage() {
   const hospital = hospitalData?.hospital;
   const branches = hospitalData?.branches ?? [];
   const stats = hospitalData?.stats;
-  const hospitalName = hospital?.name || 'Hospital Care Portal';
+  const hospitalName = hospital?.name || (activeSlug ? 'Hospital Portal' : 'Hospital Care Portal');
+  const patientLoginHref = getPatientLoginPath(activeSlug || hospital?.slug || 'aarogya-demo');
   const queueMode = Boolean(hospital?.queueMode);
   const facilities = Array.isArray(hospital?.facilities) ? hospital.facilities : [];
 
@@ -237,6 +240,13 @@ export default function PublicHomePage() {
                 <PhoneCall size={16} strokeWidth={1.9} />
               </span>
               <span>Contact Us</span>
+            </Link>
+
+            <Link to={patientLoginHref} className="pub-pink-pill">
+              <span className="pub-pink-pill-ico">
+                <Building2 size={16} strokeWidth={1.9} />
+              </span>
+              <span>Patient Login</span>
             </Link>
           </aside>
         </section>

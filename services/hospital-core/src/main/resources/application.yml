@@ -81,6 +81,14 @@ hospital:
     report-service-url: ${REPORT_SERVICE_URL:}
     notification-service-url: ${NOTIFICATION_SERVICE_URL:http://notification-service:8092}
 
+patient-portal:
+  otp:
+    mode: ${OTP_MODE:log}
+    # DEMO ONLY — turn off (leave empty) for real hospitals!
+    demo-fixed-code: ${OTP_DEMO_FIXED_CODE:}
+    # DEMO ONLY — comma-separated tenant IDs permitted to accept demo-fixed-code; turn off for real hospitals!
+    demo-tenant-ids: ${OTP_DEMO_TENANT_IDS:}
+
 management:
   endpoints:
     web:

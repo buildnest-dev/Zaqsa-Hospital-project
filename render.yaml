@@ -48,6 +48,14 @@ services:
         sync: false
       - key: REPORT_SERVICE_URL
         sync: false
+      - key: OTP_MODE
+        value: log
+      # DEMO ONLY — leave empty / turn off for real hospitals!
+      - key: OTP_DEMO_FIXED_CODE
+        value: ""
+      # DEMO ONLY — comma-separated demo tenant IDs allowed to use OTP_DEMO_FIXED_CODE; turn off for real hospitals!
+      - key: OTP_DEMO_TENANT_IDS
+        value: ""
 
   - type: web
     name: zaqsa-report-service
