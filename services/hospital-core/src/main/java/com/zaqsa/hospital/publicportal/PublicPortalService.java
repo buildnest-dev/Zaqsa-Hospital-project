@@ -126,9 +126,10 @@ public class PublicPortalService {
             slugHint = publicDefaultTenantSlug.trim().toLowerCase(Locale.ROOT);
         }
 
+        List<Tenant> allTenants = tenantRepository.findAllByDeletedAtIsNullOrderByIdAsc();
         if (!slugHint.isEmpty()) {
             final String targetSlug = slugHint;
-            for (Tenant t : tenantRepository.findAllByDeletedAtIsNullOrderByIdAsc()) {
+            for (Tenant t : allTenants) {
                 if (t.getSlug() != null && t.getSlug().trim().equalsIgnoreCase(targetSlug)) {
                     return t.getId();
                 }
@@ -139,6 +140,15 @@ public class PublicPortalService {
                         "Hospital Not Found",
                         "Hospital not found"
                 );
+            }
+        }
+
+        if (publicDefaultTenantSlug != null && !publicDefaultTenantSlug.isBlank()) {
+            String fallbackSlug = publicDefaultTenantSlug.trim().toLowerCase(Locale.ROOT);
+            for (Tenant t : allTenants) {
+                if (t.getSlug() != null && t.getSlug().trim().equalsIgnoreCase(fallbackSlug)) {
+                    return t.getId();
+                }
             }
         }
 

@@ -80,7 +80,7 @@ def read_log_offset():
 
 def extract_otp_from_log(uhid, slug, offset):
     if OTP_DEMO_CODE:
-        return OTP_DEMO_CODE
+        return OTP_DEMO_CODE if slug == AAROGYA_SLUG else None
     if not LOG_PATH or not os.path.exists(LOG_PATH):
         return None
     deadline = time.time() + 5.0

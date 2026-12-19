@@ -41,7 +41,9 @@ services:
       - key: ACTUATOR_HEALTH_DETAILS
         value: never
       - key: PUBLIC_DEFAULT_TENANT_ID
-        value: "1"
+        sync: false
+      - key: PUBLIC_DEFAULT_TENANT_SLUG
+        sync: false
       - key: SUPERADMIN_BOOTSTRAP_EMAIL
         sync: false
       - key: SUPERADMIN_BOOTSTRAP_PASSWORD
@@ -52,10 +54,10 @@ services:
         value: log
       # DEMO ONLY — leave empty / turn off for real hospitals!
       - key: OTP_DEMO_FIXED_CODE
-        value: ""
+        sync: false
       # DEMO ONLY — comma-separated demo tenant IDs allowed to use OTP_DEMO_FIXED_CODE; turn off for real hospitals!
       - key: OTP_DEMO_TENANT_IDS
-        value: ""
+        sync: false
 
   - type: web
     name: zaqsa-report-service
