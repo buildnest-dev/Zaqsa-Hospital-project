@@ -1,6 +1,7 @@
 # Environment & Secrets
 .env
 .env.*
+.env.deploy.local
 !.env.example
 !**/.env.example
 
