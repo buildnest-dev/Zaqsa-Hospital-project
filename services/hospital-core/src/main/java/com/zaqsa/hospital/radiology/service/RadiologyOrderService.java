@@ -12,6 +12,7 @@ import com.zaqsa.hospital.radiology.entity.RadiologyPriority;
 import com.zaqsa.hospital.radiology.exception.InvalidStateTransitionException;
 import com.zaqsa.hospital.radiology.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.radiology.repository.RadiologyOrderRepository;
+import com.zaqsa.hospital.testbooking.service.TestBookingSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class RadiologyOrderService {
 
     private final RadiologyOrderRepository orderRepository;
     private final RadiologyMapper mapper;
+    private final TestBookingSyncService testBookingSyncService;
 
     @Transactional
     public RadiologyOrderDto orderScan(OrderScanRequest request) {
@@ -50,6 +52,7 @@ public class RadiologyOrderService {
             .build();
 
         RadiologyOrder saved = orderRepository.save(order);
+        testBookingSyncService.onDoctorRadiologyOrderCreated(saved);
         log.info("Created radiology order id={}, uuid={}, modality={}, priority={}",
             saved.getId(), saved.getUuid(), saved.getModality(), saved.getPriority());
         return mapper.toDto(saved);
@@ -130,7 +133,9 @@ public class RadiologyOrderService {
                 "Cannot cancel order " + orderId + " in status " + order.getStatus());
         }
         order.setStatus(RadiologyOrderStatus.CANCELLED);
-        return mapper.toDto(orderRepository.save(order));
+        RadiologyOrder saved = orderRepository.save(order);
+        testBookingSyncService.onRadiologyOrderCancelled(requireTenantIdLong(), saved.getId());
+        return mapper.toDto(saved);
     }
 
     @Transactional(readOnly = true)

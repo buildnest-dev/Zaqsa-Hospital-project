@@ -52,6 +52,7 @@ app:
   cors-origins: ${CORS_ORIGINS:}
   public-default-tenant-id: ${PUBLIC_DEFAULT_TENANT_ID:1}
   public-default-tenant-slug: ${PUBLIC_DEFAULT_TENANT_SLUG:}
+  trust-proxy-headers: ${TRUST_PROXY_HEADERS:${RENDER:false}}
 
 jwt:
   secret: ${JWT_SECRET:local-dev-only-insecure-jwt-secret-change-in-production}
@@ -84,6 +85,12 @@ hospital:
 patient-portal:
   otp:
     mode: ${OTP_MODE:log}
+    ip-limit-enabled: ${OTP_IP_LIMIT_ENABLED:true}
+    max-per-ip: ${OTP_MAX_PER_IP:15}
+    rate-window-seconds: ${OTP_RATE_WINDOW_SECONDS:900}
+    max-per-phone: ${OTP_MAX_PER_PHONE:6}
+    max-per-uhid: ${OTP_MAX_PER_UHID:6}
+    resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS:60}
     # DEMO ONLY — turn off (leave empty) for real hospitals!
     demo-fixed-code: ${OTP_DEMO_FIXED_CODE:}
     # DEMO ONLY — comma-separated tenant IDs permitted to accept demo-fixed-code; turn off for real hospitals!

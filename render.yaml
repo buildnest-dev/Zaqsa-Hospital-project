@@ -58,6 +58,19 @@ services:
       # DEMO ONLY — comma-separated demo tenant IDs allowed to use OTP_DEMO_FIXED_CODE; turn off for real hospitals!
       - key: OTP_DEMO_TENANT_IDS
         sync: false
+      # Optional OTP rate-limit overrides (defaults: IP limit enabled=true, 15/900s, phone=6, uhid=6, cooldown=60s)
+      # - key: OTP_IP_LIMIT_ENABLED
+      #   value: "true"
+      # - key: OTP_MAX_PER_IP
+      #   value: "15"
+      # - key: OTP_RATE_WINDOW_SECONDS
+      #   value: "900"
+      # - key: OTP_MAX_PER_PHONE
+      #   value: "6"
+      # - key: OTP_MAX_PER_UHID
+      #   value: "6"
+      # - key: OTP_RESEND_COOLDOWN_SECONDS
+      #   value: "60"
 
   - type: web
     name: zaqsa-report-service

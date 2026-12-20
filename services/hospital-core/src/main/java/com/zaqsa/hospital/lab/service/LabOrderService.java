@@ -15,6 +15,7 @@ import com.zaqsa.hospital.lab.mapper.LabMapper;
 import com.zaqsa.hospital.lab.repository.LabOrderRepository;
 import com.zaqsa.hospital.lab.repository.LabResultRepository;
 import com.zaqsa.hospital.lab.repository.LabTestMasterRepository;
+import com.zaqsa.hospital.testbooking.service.TestBookingSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class LabOrderService {
     private final LabTestMasterRepository labTestMasterRepository;
     private final LabResultRepository labResultRepository;
     private final LabMapper labMapper;
+    private final TestBookingSyncService testBookingSyncService;
 
     @Transactional
     public LabOrderDto order(OrderTestRequest request) {
@@ -61,6 +63,7 @@ public class LabOrderService {
                 .build();
 
         LabOrder saved = labOrderRepository.save(order);
+        testBookingSyncService.onDoctorLabOrderCreated(saved);
         log.info("Created lab order id={}, testCode={}, patientId={}, tenantId={}",
                 saved.getId(), test.getCode(), saved.getPatientId(), tenantId);
         return toDtoWithResults(saved, tenantId);
@@ -105,6 +108,7 @@ public class LabOrderService {
         order.setCancellationReason(reason);
 
         LabOrder saved = labOrderRepository.save(order);
+        testBookingSyncService.onLabOrderCancelled(tenantId, saved.getId());
         log.info("Cancelled lab order id={}, tenantId={}, reason={}", orderId, tenantId, reason);
         return toDtoWithResults(saved, tenantId);
     }

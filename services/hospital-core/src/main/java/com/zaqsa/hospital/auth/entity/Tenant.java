@@ -66,6 +66,10 @@ public class Tenant {
     @Builder.Default
     private Integer queueOpeningMinutesBefore = 60;
 
+    @Column(name = "test_booking_daily_capacity", nullable = false)
+    @Builder.Default
+    private Integer testBookingDailyCapacity = 50;
+
     @Column(name = "is_demo", nullable = false)
     @Builder.Default
     private Boolean isDemo = false;

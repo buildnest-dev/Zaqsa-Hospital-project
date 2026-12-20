@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Calendar,
@@ -10,12 +10,55 @@ import {
   Pill,
   Receipt,
   Stethoscope,
+  TestTube2,
   UserCheck,
 } from 'lucide-react';
 import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { clearPatientToken, getPatientToken, patientPortalApi } from '../lib/api';
 
-type SectionTab = 'queue' | 'appointments' | 'reports' | 'prescriptions' | 'visits' | 'bills';
+type SectionTab = 'queue' | 'tests' | 'appointments' | 'reports' | 'prescriptions' | 'visits' | 'bills';
+
+interface TestCatalogRow {
+  id: number;
+  name: string;
+  category: string;
+  department: string;
+  price: number;
+  preparationInstructions?: string;
+}
+
+interface PatientTestBookingRow {
+  id: number;
+  testName: string;
+  department: string;
+  bookingDate: string;
+  source: 'DIRECT' | 'DOCTOR_REFERRAL';
+  referralNote?: string;
+  tokenNumber?: number | null;
+  formattedToken?: string | null;
+  status: 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  aheadCount?: number | null;
+  nowServingFormatted?: string | null;
+  paymentNote?: string;
+}
+
+function todayIstDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function maxIstDate(daysAhead = 30): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(Date.now() + daysAhead * 86_400_000));
+}
 
 interface LabReportDetail {
   id: number;
@@ -86,14 +129,33 @@ function fmtDate(val?: string | null): string {
 export default function PatientPortalPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const qc = useQueryClient();
   const token = slug ? getPatientToken(slug) : null;
 
-  const [tab, setTab] = useState<SectionTab>('queue');
+  const initialTabParam = searchParams.get('tab');
+  const initialTab: SectionTab =
+    initialTabParam === 'book-test' || initialTabParam === 'tests'
+      ? 'tests'
+      : initialTabParam === 'appointments' ||
+          initialTabParam === 'reports' ||
+          initialTabParam === 'prescriptions' ||
+          initialTabParam === 'visits' ||
+          initialTabParam === 'bills'
+        ? initialTabParam
+        : 'queue';
+  const initialCatalogParam = searchParams.get('catalogId') ?? '';
+
+  const [tab, setTab] = useState<SectionTab>(initialTab);
   const [selectedLab, setSelectedLab] = useState<LabReportDetail | null>(null);
   const [selectedRad, setSelectedRad] = useState<RadReportDetail | null>(null);
   const [selectedVisit, setSelectedVisit] = useState<VisitDetail | null>(null);
   const [selectedBill, setSelectedBill] = useState<BillDetail | null>(null);
   const [detailError, setDetailError] = useState('');
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string>(initialCatalogParam);
+  const [bookingDate, setBookingDate] = useState<string>(todayIstDate());
+  const [bookingNotes, setBookingNotes] = useState('');
+  const [bookingMsg, setBookingMsg] = useState('');
 
   useEffect(() => {
     if (!slug || !token) {
@@ -144,6 +206,60 @@ export default function PatientPortalPage() {
     queryKey: ['patient-portal', slug, 'bills'],
     queryFn: () => patientPortalApi.getBills(slug),
     enabled,
+  });
+
+  const testCatalogQ = useQuery<TestCatalogRow[]>({
+    queryKey: ['patient-portal', slug, 'test-catalog'],
+    queryFn: () => patientPortalApi.getTestCatalog(slug),
+    enabled,
+  });
+
+  const testBookingsQ = useQuery<{ paymentNote?: string; bookings?: PatientTestBookingRow[] }>({
+    queryKey: ['patient-portal', slug, 'test-bookings'],
+    queryFn: () => patientPortalApi.getTestBookings(slug),
+    enabled,
+    refetchInterval: 10_000,
+  });
+
+  const bookTestMut = useMutation({
+    mutationFn: (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!selectedCatalogId) {
+        return Promise.reject(new Error('Please choose a test or health checkup package.'));
+      }
+      return patientPortalApi.bookTest(slug, {
+        catalogId: Number(selectedCatalogId),
+        bookingDate,
+        notes: bookingNotes.trim() || undefined,
+      });
+    },
+    onSuccess: (created: PatientTestBookingRow) => {
+      setDetailError('');
+      setBookingMsg(
+        `Booked ${created.testName} on ${created.bookingDate} — Token #${created.formattedToken || created.tokenNumber}. Pay at the counter.`,
+      );
+      setBookingNotes('');
+      qc.invalidateQueries({ queryKey: ['patient-portal', slug, 'test-bookings'] });
+    },
+    onError: (e: unknown) => {
+      const detail = (e as { response?: { data?: { detail?: string; error?: string } } })?.response?.data;
+      setDetailError(detail?.detail || detail?.error || (e instanceof Error ? e.message : 'Unable to book test.'));
+      setBookingMsg('');
+    },
+  });
+
+  const cancelBookingMut = useMutation({
+    mutationFn: (id: number) => patientPortalApi.cancelTestBooking(slug, id),
+    onSuccess: () => {
+      setDetailError('');
+      setBookingMsg('Test booking cancelled.');
+      qc.invalidateQueries({ queryKey: ['patient-portal', slug, 'test-bookings'] });
+    },
+    onError: (e: unknown) => {
+      const detail = (e as { response?: { data?: { detail?: string; error?: string } } })?.response?.data;
+      setDetailError(detail?.detail || detail?.error || 'Unable to cancel booking.');
+      setBookingMsg('');
+    },
   });
 
   const handleLogout = () => {
@@ -199,9 +315,13 @@ export default function PatientPortalPage() {
   const pastMeds = rxQ.data?.past ?? [];
   const visits = Array.isArray(visitsQ.data) ? visitsQ.data : [];
   const bills = Array.isArray(billsQ.data) ? billsQ.data : [];
+  const testCatalog = Array.isArray(testCatalogQ.data) ? testCatalogQ.data : [];
+  const testBookings = Array.isArray(testBookingsQ.data?.bookings) ? testBookingsQ.data.bookings : [];
+  const selectedCatalogItem = testCatalog.find((c) => String(c.id) === selectedCatalogId);
 
   const cards: Array<{ id: SectionTab; label: string; count: number; icon: React.ReactNode }> = [
     { id: 'queue', label: "Today's Queue", count: tokens.length, icon: <Activity size={16} /> },
+    { id: 'tests', label: 'Book a Test', count: testBookings.length, icon: <TestTube2 size={16} /> },
     { id: 'appointments', label: 'Appointments', count: upcomingAppts.length + pastAppts.length, icon: <Calendar size={16} /> },
     { id: 'reports', label: 'Reports', count: labReports.length + radReports.length, icon: <FlaskConical size={16} /> },
     { id: 'prescriptions', label: 'Prescriptions', count: currentMeds.length, icon: <Pill size={16} /> },
@@ -259,7 +379,7 @@ export default function PatientPortalPage() {
         </section>
 
         {/* Summary Navigation Cards */}
-        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {cards.map((c) => {
             const active = tab === c.id;
             return (
@@ -324,6 +444,141 @@ export default function PatientPortalPage() {
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {tab === 'tests' && (
+          <section className="space-y-4">
+            <form onSubmit={(e) => bookTestMut.mutate(e)} className="card space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold m-0">Book a Test or Health Checkup</h2>
+                <span className="tag">Pay at the counter</span>
+              </div>
+
+              {bookingMsg && (
+                <div className="text-xs rounded-md p-2.5 border" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+                  {bookingMsg}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium block mb-1" htmlFor="pt-test-catalog">Select Test / Package *</label>
+                  <select
+                    id="pt-test-catalog"
+                    className="input w-full"
+                    value={selectedCatalogId}
+                    onChange={(e) => setSelectedCatalogId(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose diagnostic test or checkup…</option>
+                    {testCatalog.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.category}) — INR {t.price}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium block mb-1" htmlFor="pt-test-date">Appointment Date *</label>
+                  <input
+                    id="pt-test-date"
+                    type="date"
+                    className="input w-full"
+                    min={todayIstDate()}
+                    max={maxIstDate(30)}
+                    value={bookingDate}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {selectedCatalogItem && (
+                <div className="rounded-lg p-3 text-xs space-y-1 border" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <strong>{selectedCatalogItem.name}</strong>
+                    <span className="font-semibold">INR {selectedCatalogItem.price} · Pay at the counter</span>
+                  </div>
+                  <div style={{ color: 'var(--muted)' }}>
+                    Department: <strong>{selectedCatalogItem.department}</strong> · Category: <strong>{selectedCatalogItem.category}</strong>
+                  </div>
+                  {selectedCatalogItem.preparationInstructions && (
+                    <div>
+                      <strong>Preparation:</strong> {selectedCatalogItem.preparationInstructions}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  className="input flex-1 min-w-[200px]"
+                  placeholder="Optional note (e.g. morning slot preferred)"
+                  value={bookingNotes}
+                  onChange={(e) => setBookingNotes(e.target.value)}
+                />
+                <button type="submit" className="btn primary text-xs" disabled={bookTestMut.isPending}>
+                  {bookTestMut.isPending ? 'Booking…' : 'Book Test & Get Token'}
+                </button>
+              </div>
+              <p className="text-xs m-0" style={{ color: 'var(--muted)' }}>
+                Bookings can be scheduled from today up to 30 days ahead. Payment is collected at the hospital counter.
+              </p>
+            </form>
+
+            <div className="card space-y-3">
+              <h2 className="text-base font-semibold m-0">My Test Bookings</h2>
+              {testBookingsQ.isLoading ? (
+                <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>Loading your test bookings…</p>
+              ) : testBookings.length === 0 ? (
+                <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>No test bookings yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {testBookings.map((b) => (
+                    <div
+                      key={b.id}
+                      className="border rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold">{b.testName}</span>
+                          {b.referralNote && <span className="tag">{b.referralNote}</span>}
+                        </div>
+                        <div className="text-xs" style={{ color: 'var(--muted)' }}>
+                          {fmtDate(b.bookingDate)} · {b.department} · {b.paymentNote || 'Pay at the counter'}
+                        </div>
+                        <div className="text-xs font-mono">
+                          {b.formattedToken ? (
+                            <span>
+                              Token <strong>#{b.formattedToken}</strong>
+                              {b.aheadCount !== null && b.aheadCount !== undefined && ` · ${b.aheadCount} ahead`}
+                              {b.nowServingFormatted && ` · Now serving #${b.nowServingFormatted}`}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--muted)' }}>Token issued at department check-in</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="tag">{b.status}</span>
+                        {b.status === 'BOOKED' && (
+                          <button
+                            type="button"
+                            className="btn ghost text-xs text-red-700"
+                            disabled={cancelBookingMut.isPending}
+                            onClick={() => cancelBookingMut.mutate(b.id)}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         )}
 

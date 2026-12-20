@@ -38,6 +38,7 @@ import com.zaqsa.hospital.patient.exception.PatientNotFoundException;
 import com.zaqsa.hospital.patient.service.PatientService;
 import com.zaqsa.hospital.shared.config.RedisConfig;
 import com.zaqsa.hospital.shared.exception.HospitalDomainException;
+import com.zaqsa.hospital.shared.security.ClientIpResolver;
 import com.zaqsa.hospital.shared.security.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -82,6 +83,7 @@ public class PublicPortalService {
     private final AppointmentService appointmentService;
     private final QueueService queueService;
     private final RedisConfig.SafeRedisOperations redisOperations;
+    private final ClientIpResolver clientIpResolver;
 
     @Value("${app.env:development}")
     private String appEnv;
@@ -1139,11 +1141,7 @@ public class PublicPortalService {
     }
 
     private String getClientIp(HttpServletRequest req) {
-        String fwd = req.getHeader("X-Forwarded-For");
-        if (fwd != null && !fwd.isBlank()) {
-            return fwd.split(",")[0].trim();
-        }
-        return req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown";
+        return clientIpResolver.resolve(req);
     }
 
     private String normalizePhoneInput(String raw) {

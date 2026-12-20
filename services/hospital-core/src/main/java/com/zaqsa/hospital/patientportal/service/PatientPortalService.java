@@ -37,8 +37,10 @@ import com.zaqsa.hospital.radiology.entity.RadiologyReport;
 import com.zaqsa.hospital.radiology.repository.RadiologyOrderRepository;
 import com.zaqsa.hospital.radiology.repository.RadiologyReportRepository;
 import com.zaqsa.hospital.shared.exception.HospitalDomainException;
+import com.zaqsa.hospital.shared.security.ClientIpResolver;
+import com.zaqsa.hospital.shared.util.PatientNumericId;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,7 +57,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class PatientPortalService {
 
     private static final Set<AppointmentStatus> PAST_APPOINTMENT_STATUSES = Set.of(
@@ -78,6 +79,62 @@ public class PatientPortalService {
     private final UserRepository userRepository;
     private final DepartmentRepository departmentRepository;
     private final PatientAccessLogRepository accessLogRepository;
+    private final ClientIpResolver clientIpResolver;
+
+    public PatientPortalService(
+            QueueService queueService,
+            AppointmentRepository appointmentRepository,
+            LabOrderRepository labOrderRepository,
+            LabResultRepository labResultRepository,
+            RadiologyOrderRepository radiologyOrderRepository,
+            RadiologyReportRepository radiologyReportRepository,
+            MedicationOrderRepository medicationOrderRepository,
+            EncounterRepository encounterRepository,
+            DiagnosisRepository diagnosisRepository,
+            InvoiceRepository invoiceRepository,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            DepartmentRepository departmentRepository,
+            PatientAccessLogRepository accessLogRepository) {
+        this(queueService, appointmentRepository, labOrderRepository, labResultRepository, radiologyOrderRepository,
+                radiologyReportRepository, medicationOrderRepository, encounterRepository, diagnosisRepository,
+                invoiceRepository, paymentRepository, userRepository, departmentRepository, accessLogRepository,
+                new ClientIpResolver(false));
+    }
+
+    @Autowired
+    public PatientPortalService(
+            QueueService queueService,
+            AppointmentRepository appointmentRepository,
+            LabOrderRepository labOrderRepository,
+            LabResultRepository labResultRepository,
+            RadiologyOrderRepository radiologyOrderRepository,
+            RadiologyReportRepository radiologyReportRepository,
+            MedicationOrderRepository medicationOrderRepository,
+            EncounterRepository encounterRepository,
+            DiagnosisRepository diagnosisRepository,
+            InvoiceRepository invoiceRepository,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            DepartmentRepository departmentRepository,
+            PatientAccessLogRepository accessLogRepository,
+            ClientIpResolver clientIpResolver) {
+        this.queueService = queueService;
+        this.appointmentRepository = appointmentRepository;
+        this.labOrderRepository = labOrderRepository;
+        this.labResultRepository = labResultRepository;
+        this.radiologyOrderRepository = radiologyOrderRepository;
+        this.radiologyReportRepository = radiologyReportRepository;
+        this.medicationOrderRepository = medicationOrderRepository;
+        this.encounterRepository = encounterRepository;
+        this.diagnosisRepository = diagnosisRepository;
+        this.invoiceRepository = invoiceRepository;
+        this.paymentRepository = paymentRepository;
+        this.userRepository = userRepository;
+        this.departmentRepository = departmentRepository;
+        this.accessLogRepository = accessLogRepository;
+        this.clientIpResolver = clientIpResolver;
+    }
 
     @Transactional(readOnly = true)
     public Map<String, Object> getProfile(Tenant tenant, Patient patient) {
@@ -470,11 +527,7 @@ public class PatientPortalService {
     }
 
     private void logAccess(Tenant tenant, Patient patient, String action, HttpServletRequest req) {
-        String ip = "unknown";
-        if (req != null) {
-            String fwd = req.getHeader("X-Forwarded-For");
-            ip = (fwd != null && !fwd.isBlank()) ? fwd.split(",")[0].trim() : req.getRemoteAddr();
-        }
+        String ip = clientIpResolver.resolve(req);
         accessLogRepository.save(PatientAccessLog.builder()
                 .tenantId(tenant.getId())
                 .patientId(patient.getId().toString())
@@ -497,19 +550,7 @@ public class PatientPortalService {
     }
 
     private long toNumericPatientId(UUID uuid, String uhid) {
-        if ("MUM2026000001".equals(uhid)) {
-            return 1L;
-        }
-        String hex = uuid != null ? uuid.toString().replace("-", "") : "00000001";
-        if (hex.length() > 8) {
-            hex = hex.substring(0, 8);
-        }
-        try {
-            long n = Long.parseLong(hex, 16);
-            return (n % 900_000_000L) + 1000L;
-        } catch (NumberFormatException ex) {
-            return 1000L;
-        }
+        return PatientNumericId.fromUuidAndUhid(uuid, uhid);
     }
 
     private HospitalDomainException notFound(String msg) {

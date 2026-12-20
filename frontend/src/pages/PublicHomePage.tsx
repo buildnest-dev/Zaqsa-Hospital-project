@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import PublicShell from '../components/PublicShell';
+import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
+import { publicApi } from '../lib/api';
 import { PUBLIC_CONTENT } from '../public/content.js';
 import {
   useHospitalSlug,
@@ -49,6 +52,17 @@ export default function PublicHomePage() {
   const hospitalName = hospital?.name || (activeSlug ? 'Hospital Portal' : 'Hospital Care Portal');
   const patientLoginHref = getPatientLoginPath(activeSlug || hospital?.slug || 'aarogya-demo');
   const queueMode = Boolean(hospital?.queueMode);
+  const effectiveSlug = activeSlug || hospital?.slug || '';
+  const registeredPatientBookingLoginHref = `${getPatientLoginPath(effectiveSlug || 'aarogya-demo')}?next=${encodeURIComponent(`/h/${effectiveSlug || 'aarogya-demo'}/patient?tab=book-test`)}`;
+
+  const testCatalogQ = useQuery<{
+    catalog: { id: number; name: string; category: string; department: string; price: number; preparationInstructions?: string | null }[];
+  }>({
+    queryKey: ['public-home-test-catalog', effectiveSlug],
+    queryFn: () => publicApi.getPublicTestCatalog(effectiveSlug),
+    enabled: Boolean(effectiveSlug),
+  });
+  const testCatalog = testCatalogQ.data?.catalog ?? [];
   const facilities = Array.isArray(hospital?.facilities) ? hospital.facilities : [];
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
@@ -96,6 +110,7 @@ export default function PublicHomePage() {
   return (
     <PublicShell>
       <div className="pub-container">
+        <ServerWakeupBanner />
         {/* Section 3: Centered Pill Search Bar */}
         <form
           id="pub-home-search"
@@ -387,6 +402,81 @@ export default function PublicHomePage() {
             </Link>
           </div>
         </div>
+      </section>
+
+      {/* Section 6b: Book a Test or Health Checkup */}
+      <section className="pub-container pt-14" aria-label="Book a test or health checkup">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-semibold m-0" style={{ color: 'var(--pub-ink)' }}>
+              Book a Test or Health Checkup
+            </h2>
+            <p className="text-sm mt-1.5 mb-0" style={{ color: 'var(--pub-muted)' }}>
+              Diagnostic lab tests, imaging scans, and preventive packages at {hospitalName} · Pay at the counter
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to={registeredPatientBookingLoginHref} className="pub-btn-pill-outline">
+              I am a registered patient
+            </Link>
+            <Link to={pubHref('/tests/book')} className="pub-btn-maroon">
+              Book as guest
+            </Link>
+            <Link to={pubHref('/tests/track')} className="pub-btn-pill-outline">
+              Track Test Token
+            </Link>
+          </div>
+        </div>
+
+        {testCatalogQ.isLoading ? (
+          <div className="pub-spec-grid">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton-mint h-[120px] rounded-xl" />
+            ))}
+          </div>
+        ) : testCatalog.length === 0 ? (
+          <div className="empty-mint text-sm" style={{ color: 'var(--pub-muted)' }}>
+            Diagnostic packages are currently configured at the hospital reception desk.
+          </div>
+        ) : (
+          <div className="pub-spec-grid">
+            {testCatalog.slice(0, 6).map((item) => (
+              <div key={item.id} className="pub-spec-card flex-col items-stretch justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold text-[15px]">{item.name}</span>
+                    <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--pub-maroon)' }}>
+                      INR {item.price}
+                    </span>
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--pub-muted)' }}>
+                    {item.category} · {item.department}
+                  </div>
+                  {item.preparationInstructions && (
+                    <div className="text-xs line-clamp-2" style={{ color: 'var(--pub-muted)' }}>
+                      {item.preparationInstructions}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <Link
+                    to={pubHref(`/tests/book?catalogId=${item.id}`)}
+                    className="pub-btn-pill-outline text-xs"
+                  >
+                    Book as guest
+                  </Link>
+                  <Link
+                    to={`${getPatientLoginPath(effectiveSlug || 'aarogya-demo')}?next=${encodeURIComponent(`/h/${effectiveSlug || 'aarogya-demo'}/patient?tab=book-test&catalogId=${item.id}`)}`}
+                    className="text-xs font-medium hover:underline"
+                    style={{ color: 'var(--pub-maroon)' }}
+                  >
+                    Patient login →
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="pub-container py-14 space-y-16">

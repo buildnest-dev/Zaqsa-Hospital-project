@@ -10,8 +10,10 @@ import com.zaqsa.hospital.patientportal.entity.PatientOtp;
 import com.zaqsa.hospital.patientportal.repository.PatientAccessLogRepository;
 import com.zaqsa.hospital.patientportal.repository.PatientOtpRepository;
 import com.zaqsa.hospital.shared.exception.HospitalDomainException;
+import com.zaqsa.hospital.shared.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,11 +40,7 @@ public class PatientAuthService {
 
     private static final String GENERIC_OTP_RESPONSE = "If the details match, an OTP has been sent";
     private static final long OTP_TTL_SECONDS = 300L;
-    private static final long RESEND_COOLDOWN_SECONDS = 60L;
     private static final int MAX_WRONG_ATTEMPTS = 3;
-    private static final long RATE_WINDOW_SECONDS = 900L;
-    private static final int MAX_PER_IP = 15;
-    private static final int MAX_PER_UHID = 6;
 
     private final TenantRepository tenantRepository;
     private final PatientRepository patientRepository;
@@ -51,6 +49,8 @@ public class PatientAuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final OtpSender otpSender;
+    private final ClientIpResolver clientIpResolver;
+    private final OtpRateLimitConfig rateLimitConfig;
     private final SecureRandom secureRandom = new SecureRandom();
 
     private final Map<String, Instant> resendCooldowns = new ConcurrentHashMap<>();
@@ -69,6 +69,24 @@ public class PatientAuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             OtpSender otpSender,
+            String demoFixedCode,
+            String demoTenantIdsRaw) {
+        this(tenantRepository, patientRepository, otpRepository, accessLogRepository, passwordEncoder,
+                jwtService, otpSender, new ClientIpResolver(false), new OtpRateLimitConfig(),
+                demoFixedCode, demoTenantIdsRaw);
+    }
+
+    @Autowired
+    public PatientAuthService(
+            TenantRepository tenantRepository,
+            PatientRepository patientRepository,
+            PatientOtpRepository otpRepository,
+            PatientAccessLogRepository accessLogRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            OtpSender otpSender,
+            ClientIpResolver clientIpResolver,
+            OtpRateLimitConfig rateLimitConfig,
             @Value("${patient-portal.otp.demo-fixed-code:}") String demoFixedCode,
             @Value("${patient-portal.otp.demo-tenant-ids:}") String demoTenantIdsRaw) {
         this.tenantRepository = tenantRepository;
@@ -78,6 +96,8 @@ public class PatientAuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.otpSender = otpSender;
+        this.clientIpResolver = clientIpResolver;
+        this.rateLimitConfig = rateLimitConfig;
         this.demoFixedCode = demoFixedCode == null ? "" : demoFixedCode.trim();
         this.demoTenantIds = parseTenantIds(demoTenantIdsRaw);
     }
@@ -245,14 +265,22 @@ public class PatientAuthService {
 
     private void enforceRateLimitsAndCooldown(String ip, String uhidKey, Instant now) {
         Instant lastSent = resendCooldowns.get(uhidKey);
-        if (lastSent != null && now.isBefore(lastSent.plusSeconds(RESEND_COOLDOWN_SECONDS))) {
+        if (lastSent != null && now.isBefore(lastSent.plusSeconds(rateLimitConfig.resendCooldownSeconds()))) {
             throw new HospitalDomainException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Too Many Requests",
-                    "Please wait 60 seconds before requesting another OTP."
+                    "Please wait " + rateLimitConfig.resendCooldownSeconds() + " seconds before requesting another OTP."
             );
         }
-        if (!allowWindow(ipBuckets, ip, MAX_PER_IP, now) || !allowWindow(uhidBuckets, uhidKey, MAX_PER_UHID, now)) {
+        if (rateLimitConfig.isIpLimitEnabled()
+                && !rateLimitConfig.allowWindow(ipBuckets, ip, rateLimitConfig.maxPerIp(), now)) {
+            throw new HospitalDomainException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too Many Requests",
+                    "Too many OTP requests. Please try again later."
+            );
+        }
+        if (!rateLimitConfig.allowWindow(uhidBuckets, uhidKey, rateLimitConfig.maxPerUhid(), now)) {
             throw new HospitalDomainException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Too Many Requests",
@@ -260,21 +288,6 @@ public class PatientAuthService {
             );
         }
         resendCooldowns.put(uhidKey, now);
-    }
-
-    private boolean allowWindow(Map<String, Deque<Instant>> map, String key, int maxAllowed, Instant now) {
-        Deque<Instant> q = map.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (q) {
-            Instant cutoff = now.minusSeconds(RATE_WINDOW_SECONDS);
-            while (!q.isEmpty() && q.peekFirst().isBefore(cutoff)) {
-                q.pollFirst();
-            }
-            if (q.size() >= maxAllowed) {
-                return false;
-            }
-            q.addLast(now);
-            return true;
-        }
     }
 
     private HospitalDomainException invalidCredentials() {
@@ -320,13 +333,6 @@ public class PatientAuthService {
     }
 
     private String extractClientIp(HttpServletRequest req) {
-        if (req == null) {
-            return "unknown";
-        }
-        String fwd = req.getHeader("X-Forwarded-For");
-        if (fwd != null && !fwd.isBlank()) {
-            return fwd.split(",")[0].trim();
-        }
-        return req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown";
+        return clientIpResolver.resolve(req);
     }
 }

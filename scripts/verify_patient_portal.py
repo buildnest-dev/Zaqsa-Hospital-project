@@ -256,14 +256,21 @@ def extract_otp_from_log(uhid, slug, offset, allow_demo=True):
     return None
 
 
+def request_otp_with_cooldown(slug, uhid, phone):
+    """Request an OTP; if hit by the 60s resend cooldown (429), wait 61s and retry once."""
+    offset = read_log_offset()
+    st, raw = http_req("POST", f"/public/h/{slug}/patient/otp/request", {"uhid": uhid, "phone": phone})
+    if st == 429:
+        print(f"[WAIT] OTP cooldown for {uhid} on {slug}; waiting 61s and retrying...", flush=True)
+        time.sleep(61)
+        offset = read_log_offset()
+        st, raw = http_req("POST", f"/public/h/{slug}/patient/otp/request", {"uhid": uhid, "phone": phone})
+    return st, raw, offset
+
+
 def main():
     # 1. Request OTP for Aarogya Patient A on Aarogya slug
-    log_off = read_log_offset()
-    st_req, raw_req = http_req(
-        "POST",
-        f"/public/h/{AAROGYA_SLUG}/patient/otp/request",
-        {"uhid": PATIENT_A_UHID, "phone": PATIENT_A_PHONE},
-    )
+    st_req, raw_req, log_off = request_otp_with_cooldown(AAROGYA_SLUG, PATIENT_A_UHID, PATIENT_A_PHONE)
     generic_ok = st_req == 200 and "If the details match, an OTP has been sent" in raw_req
     rec("1a. Aarogya OTP request returns generic response", generic_ok, f"HTTP {st_req}")
 
@@ -279,12 +286,7 @@ def main():
     rec("7c. Resend within 60 seconds is blocked", st_fast == 429, f"HTTP {st_fast}")
 
     # 2. Same UHID + phone on ANOTHER hospital slug -> generic response, verify FAILS, no OTP logged
-    log_other = read_log_offset()
-    st_other_req, raw_other_req = http_req(
-        "POST",
-        f"/public/h/{OTHER_SLUG}/patient/otp/request",
-        {"uhid": PATIENT_A_UHID, "phone": PATIENT_A_PHONE},
-    )
+    st_other_req, raw_other_req, log_other = request_otp_with_cooldown(OTHER_SLUG, PATIENT_A_UHID, PATIENT_A_PHONE)
     other_generic = st_other_req == 200 and "If the details match, an OTP has been sent" in raw_other_req
     other_otp = extract_otp_from_log(PATIENT_A_UHID, OTHER_SLUG, log_other, allow_demo=False)
     rec("2a. Same UHID/phone on other slug returns same generic response with no OTP", other_generic and other_otp is None, f"HTTP {st_other_req}")
@@ -421,12 +423,7 @@ def main():
         rec("4. Patient A own & cross-patient/cross-hospital IDOR checks", False, "Skipped (no patient token)")
 
     # 7a. Three wrong OTPs lock Patient B's OTP (needs OTP_MODE=log SERVER_LOG_PATH or OTP_DEMO_CODE)
-    log_b = read_log_offset()
-    st_b_req, _ = http_req(
-        "POST",
-        f"/public/h/{AAROGYA_SLUG}/patient/otp/request",
-        {"uhid": PATIENT_B_UHID, "phone": PATIENT_B_PHONE},
-    )
+    st_b_req, _, log_b = request_otp_with_cooldown(AAROGYA_SLUG, PATIENT_B_UHID, PATIENT_B_PHONE)
     otp_b = extract_otp_from_log(PATIENT_B_UHID, AAROGYA_SLUG, log_b)
     if token_a and st_b_req == 200 and otp_b:
         wrong_otp = "000000" if otp_b != "000000" else "999999"
@@ -449,12 +446,7 @@ def main():
         rec("7a. Three wrong OTPs lock OTP", False, "Requires OTP_MODE=log SERVER_LOG_PATH or OTP_DEMO_CODE")
 
     # Reverse check: CityCare patient cannot log in on Aarogya slug, and CityCare token gets 403 on Aarogya slug
-    log_rev = read_log_offset()
-    st_rev_req, raw_rev_req = http_req(
-        "POST",
-        f"/public/h/{AAROGYA_SLUG}/patient/otp/request",
-        {"uhid": CITYCARE_PATIENT_UHID, "phone": CITYCARE_PATIENT_PHONE},
-    )
+    st_rev_req, raw_rev_req, log_rev = request_otp_with_cooldown(AAROGYA_SLUG, CITYCARE_PATIENT_UHID, CITYCARE_PATIENT_PHONE)
     rev_generic = st_rev_req == 200 and "If the details match, an OTP has been sent" in raw_rev_req
     rev_otp = extract_otp_from_log(CITYCARE_PATIENT_UHID, AAROGYA_SLUG, log_rev, allow_demo=False)
     rec(
@@ -470,12 +462,7 @@ def main():
     )
     rec("2d. Reverse: Verify CityCare patient on Aarogya slug rejected -> 401", st_rev_ver == 401, f"HTTP {st_rev_ver}")
 
-    log_cc = read_log_offset()
-    st_cc_req, _ = http_req(
-        "POST",
-        f"/public/h/{OTHER_SLUG}/patient/otp/request",
-        {"uhid": CITYCARE_PATIENT_UHID, "phone": CITYCARE_PATIENT_PHONE},
-    )
+    st_cc_req, _, log_cc = request_otp_with_cooldown(OTHER_SLUG, CITYCARE_PATIENT_UHID, CITYCARE_PATIENT_PHONE)
     otp_cc = extract_otp_from_log(CITYCARE_PATIENT_UHID, OTHER_SLUG, log_cc)
     token_cc = None
     if st_cc_req == 200 and otp_cc:

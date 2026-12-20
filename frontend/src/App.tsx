@@ -16,9 +16,12 @@ import PublicTrackTokenPage from './pages/PublicTrackTokenPage';
 import PublicDisplayPage from './pages/PublicDisplayPage';
 import PatientLoginPage from './pages/PatientLoginPage';
 import PatientPortalPage from './pages/PatientPortalPage';
+import PublicTestBookingPage from './pages/PublicTestBookingPage';
+import PublicTestTrackPage from './pages/PublicTestTrackPage';
 import DashboardPage from './pages/DashboardPage';
 import PatientsPage from './pages/PatientsPage';
 import AppointmentsPage from './pages/AppointmentsPage';
+import TestAppointmentsPage from './pages/TestAppointmentsPage';
 import EmrPage from './pages/EmrPage';
 import BillingPage from './pages/BillingPage';
 import IpdPage from './pages/IpdPage';
@@ -133,6 +136,8 @@ function AppRoutes() {
       <Route path="/track" element={<PublicTrackTokenPage />} />
       <Route path="/display/:doctorId" element={<PublicDisplayPage />} />
       <Route path="/book" element={<PublicBookPage />} />
+      <Route path="/tests/book" element={<PublicTestBookingPage />} />
+      <Route path="/tests/track" element={<PublicTestTrackPage />} />
       <Route path="/login" element={<LoginPage />} />
 
       {/* Hospital Slug Routes (/h/:slug/...) & Read-Only Patient Portal */}
@@ -148,6 +153,8 @@ function AppRoutes() {
       <Route path="/h/:slug/track" element={<PublicTrackTokenPage />} />
       <Route path="/h/:slug/display/:doctorId" element={<PublicDisplayPage />} />
       <Route path="/h/:slug/book" element={<PublicBookPage />} />
+      <Route path="/h/:slug/tests/book" element={<PublicTestBookingPage />} />
+      <Route path="/h/:slug/tests/track" element={<PublicTestTrackPage />} />
       <Route path="/h/:slug/patient/login" element={<PatientLoginPage />} />
       <Route path="/h/:slug/patient" element={<PatientPortalPage />} />
 
@@ -156,6 +163,7 @@ function AppRoutes() {
       <Route path="/dashboard" element={<StaffRedirect to="/app/dashboard" />} />
       <Route path="/patients" element={<StaffRedirect to="/app/patients" />} />
       <Route path="/appointments" element={<StaffRedirect to="/app/appointments" />} />
+      <Route path="/test-appointments" element={<StaffRedirect to="/app/test-appointments" />} />
       <Route path="/emr" element={<StaffRedirect to="/app/emr" />} />
       <Route path="/billing" element={<StaffRedirect to="/app/billing" />} />
       <Route path="/ipd" element={<StaffRedirect to="/app/ipd" />} />
@@ -181,6 +189,7 @@ function AppRoutes() {
                 <Route path="dashboard"    element={<DashboardPage />} />
                 <Route path="patients"     element={<RoleGuard path="/patients"><PatientsPage /></RoleGuard>} />
                 <Route path="appointments" element={<RoleGuard path="/appointments"><AppointmentsPage /></RoleGuard>} />
+                <Route path="test-appointments" element={<RoleGuard path="/test-appointments"><TestAppointmentsPage /></RoleGuard>} />
                 <Route path="emr"          element={<RoleGuard path="/emr"><EmrPage /></RoleGuard>} />
                 <Route path="billing"      element={<RoleGuard path="/billing"><BillingPage /></RoleGuard>} />
                 <Route path="ipd"          element={<RoleGuard path="/ipd"><IpdPage /></RoleGuard>} />

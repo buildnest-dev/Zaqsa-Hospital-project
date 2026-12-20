@@ -103,7 +103,10 @@ public class GatewayRbacPolicy {
         r.add(rule("/hr/payroll", null, null, union(ADMIN, "OWNER", "HR", "HR_ADMIN", "FINANCE_ADMIN", "PAYROLL_ADMIN")));
         r.add(rule("/hr", null, null, union(ADMIN, "OWNER", "HR", "HR_ADMIN", "DEPARTMENT_HEAD")));
 
-        // Read-only Patient Portal endpoints (isolated from staff roles)
+        // Public Portal (unauthenticated anonymous visitors + defense-in-depth)
+        r.add(rule("/public/h", Pattern.compile("^/public/h/[^/]+/tests/.*$"), Set.of("GET", "POST"), List.of("*")));
+
+        // Read-only Patient Portal & Test Booking endpoints (isolated from staff roles)
         r.add(rule("/patient/profile", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/queue", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/appointments", null, Set.of("GET"), List.of("PATIENT")));
@@ -111,6 +114,18 @@ public class GatewayRbacPolicy {
         r.add(rule("/patient/prescriptions", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/visits", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/bills", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/tests", Pattern.compile("^/patient/tests(/h/[^/]+)?/catalog$"), Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/tests", Pattern.compile("^/patient/tests(/h/[^/]+)?/bookings(/\\d+/cancel)?$"), Set.of("GET", "POST"), List.of("PATIENT")));
+
+        // Staff Test Appointments & Checkups
+        r.add(rule("/test-bookings", Pattern.compile("^/test-bookings(/catalog)?$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "LAB_TECH", "PATHOLOGIST", "RADIOLOGIST", "RADIOLOGY_TECH"))));
+        r.add(rule("/test-bookings", Pattern.compile("^/test-bookings$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/test-bookings", Pattern.compile("^/test-bookings/\\d+/link-patient$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/test-bookings", Pattern.compile("^/test-bookings/\\d+/(check-in|start|complete|cancel)$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST", "LAB_TECH", "PATHOLOGIST", "RADIOLOGIST", "RADIOLOGY_TECH")));
 
         // Module 06 & 09: EMR
         r.add(rule("/emr/notes", null, Set.of("POST", "PUT", "PATCH"), unionAll(ADMIN, CLINICAL_LEAD, List.of("EMERGENCY", "ICU_STAFF", "EMR_AMENDER"))));

@@ -14,6 +14,7 @@ import com.zaqsa.hospital.radiology.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.radiology.repository.RadiologyOrderRepository;
 import com.zaqsa.hospital.radiology.repository.RadiologyReportRepository;
 import com.zaqsa.hospital.shared.security.TenantGuard;
+import com.zaqsa.hospital.testbooking.service.TestBookingSyncService;
 import io.minio.MinioClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,7 @@ public class RadiologyReportService {
     private final MinioClient minioClient;
     private final ObjectMapper objectMapper;
     private final RadiologyEventPublisher eventPublisher;
+    private final TestBookingSyncService testBookingSyncService;
 
     @Transactional
     public RadiologyReportDto createReport(Long orderId, RadiologyReportRequest request) {
@@ -163,6 +165,9 @@ public class RadiologyReportService {
 
         order.setStatus(RadiologyOrderStatus.RELEASED);
         orderRepository.save(order);
+        testBookingSyncService.onRadiologyOrderCompleted(
+                order.getTenantId() != null ? order.getTenantId() : Long.parseLong(com.zaqsa.hospital.shared.security.TenantContext.getCurrentTenant().trim()),
+                order.getId());
 
         eventPublisher.publishReportReleased(order, report);
         log.info("Released radiology report id={}, orderId={}", report.getId(), order.getId());

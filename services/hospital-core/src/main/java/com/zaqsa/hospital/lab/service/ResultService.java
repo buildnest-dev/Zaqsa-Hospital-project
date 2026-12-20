@@ -15,6 +15,7 @@ import com.zaqsa.hospital.lab.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.lab.mapper.LabMapper;
 import com.zaqsa.hospital.lab.repository.LabOrderRepository;
 import com.zaqsa.hospital.lab.repository.LabResultRepository;
+import com.zaqsa.hospital.testbooking.service.TestBookingSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class ResultService {
     private final CriticalResultService criticalResultService;
     private final LabEventPublisher labEventPublisher;
     private final LabMapper labMapper;
+    private final TestBookingSyncService testBookingSyncService;
 
     @Transactional
     public List<LabResultDto> enterResult(Long orderId, EnterResultRequest request) {
@@ -213,6 +215,7 @@ public class ResultService {
 
         order.setStatus(LabOrderStatus.RELEASED);
         labOrderRepository.save(order);
+        testBookingSyncService.onLabOrderCompleted(tenantId, order.getId());
 
         labEventPublisher.publishResultReleased(order, anyCritical);
         log.info("Released orderId={} (resultId={}), tenantId={}, anyCritical={}",

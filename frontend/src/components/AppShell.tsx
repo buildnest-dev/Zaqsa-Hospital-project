@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessRoute, isFeatureEnabled, isSuperAdminRole } from '../lib/roles';
 import {
-  LayoutDashboard, Users, Calendar, FileText, CreditCard,
+  LayoutDashboard, Users, Calendar, ClipboardCheck, FileText, CreditCard,
   Pill, FlaskConical, Scan, ShoppingCart, BriefcaseMedical,
   UserCheck, Fingerprint, BarChart3, Settings, LogOut, Building2, Crown,
   ChevronLeft, ChevronRight,
@@ -15,7 +15,8 @@ import clsx from 'clsx';
 const NAV = [
   { label: 'Dashboard',    href: '/app/dashboard',    icon: LayoutDashboard },
   { label: 'Patients',     href: '/app/patients',     icon: Users },
-  { label: 'Appointments', href: '/app/appointments', icon: Calendar },
+  { label: 'Appointments',      href: '/app/appointments',      icon: Calendar },
+  { label: 'Test Appointments', href: '/app/test-appointments', icon: ClipboardCheck },
   { label: 'EMR',          href: '/app/emr',          icon: FileText },
   { label: 'Billing',      href: '/app/billing',      icon: CreditCard },
   { label: 'IPD',          href: '/app/ipd',          icon: BriefcaseMedical },

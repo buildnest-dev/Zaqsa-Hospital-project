@@ -534,6 +534,32 @@ export const aiApi = {
     api.post('/ai/discharge-summary', body).then((r) => r.data),
 };
 
+// ── Staff Test Appointments & Checkups ─────────────────────────────────────
+export const testBookingsApi = {
+  getCatalog: () =>
+    api.get('/test-bookings/catalog').then((r) => r.data),
+  list: (params: { source: 'DIRECT' | 'DOCTOR_REFERRAL'; date?: string; department?: string }) =>
+    api.get('/test-bookings', {
+      params: {
+        source: params.source,
+        ...(params.date ? { date: params.date } : {}),
+        ...(params.department ? { department: params.department } : {}),
+      },
+    }).then((r) => r.data),
+  createWalkIn: (body: { uhid?: string; patientId?: string; catalogId: number; bookingDate: string; notes?: string }) =>
+    api.post('/test-bookings', body).then((r) => r.data),
+  checkIn: (id: number) =>
+    api.post(`/test-bookings/${id}/check-in`).then((r) => r.data),
+  start: (id: number) =>
+    api.post(`/test-bookings/${id}/start`).then((r) => r.data),
+  complete: (id: number) =>
+    api.post(`/test-bookings/${id}/complete`).then((r) => r.data),
+  cancel: (id: number) =>
+    api.post(`/test-bookings/${id}/cancel`).then((r) => r.data),
+  linkPatient: (id: number, body: { patientId?: string; uhid?: string }) =>
+    api.post(`/test-bookings/${id}/link-patient`, body).then((r) => r.data),
+};
+
 // ── Public Self-Registration & Appointment Booking (no JWT) ────────────────
 const publicClient = axios.create({
   baseURL: BASE_URL,
@@ -590,6 +616,25 @@ export const publicApi = {
     publicClient.post('/public/queue/track', body).then((r) => r.data),
   cancelToken: (body: { tokenId: number; uhid: string; phoneLast4: string; website?: string }) =>
     publicClient.post('/public/queue/cancel', body).then((r) => r.data),
+  getPublicTestCatalog: (slug: string) =>
+    publicClient.get(`/public/h/${encodeURIComponent(slug)}/tests/catalog`).then((r) => r.data),
+  requestGuestTestOtp: (slug: string, body: { name: string; phone: string; website?: string }) =>
+    publicClient.post(`/public/h/${encodeURIComponent(slug)}/tests/guest/otp`, body).then((r) => r.data),
+  bookGuestTest: (
+    slug: string,
+    body: {
+      name: string;
+      phone: string;
+      otp: string;
+      catalogId: number;
+      bookingDate: string;
+      uhid?: string;
+      notes?: string;
+      website?: string;
+    },
+  ) => publicClient.post(`/public/h/${encodeURIComponent(slug)}/tests/guest/book`, body).then((r) => r.data),
+  trackGuestTest: (slug: string, params: { ref?: string; token?: number; phone: string; date?: string }) =>
+    publicClient.get(`/public/h/${encodeURIComponent(slug)}/tests/guest/track`, { params }).then((r) => r.data),
 };
 
 // ── Read-Only Patient Portal (OTP session scoped strictly by hospital slug) ─
@@ -675,4 +720,12 @@ export const patientPortalApi = {
     patientClient.get('/patient/bills', { headers: patientHeaders(slug) }).then((r) => r.data),
   getBill: (slug: string, id: string) =>
     patientClient.get(`/patient/bills/${encodeURIComponent(id)}`, { headers: patientHeaders(slug) }).then((r) => r.data),
+  getTestCatalog: (slug: string) =>
+    patientClient.get('/patient/tests/catalog', { headers: patientHeaders(slug) }).then((r) => r.data),
+  getTestBookings: (slug: string) =>
+    patientClient.get('/patient/tests/bookings', { headers: patientHeaders(slug) }).then((r) => r.data),
+  bookTest: (slug: string, body: { catalogId: number; bookingDate: string; notes?: string }) =>
+    patientClient.post('/patient/tests/bookings', body, { headers: patientHeaders(slug) }).then((r) => r.data),
+  cancelTestBooking: (slug: string, id: number) =>
+    patientClient.post(`/patient/tests/bookings/${id}/cancel`, {}, { headers: patientHeaders(slug) }).then((r) => r.data),
 };

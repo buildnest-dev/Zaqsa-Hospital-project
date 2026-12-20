@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { ZaqsaLogo } from '../components/ZaqsaLogo';
@@ -9,6 +9,11 @@ import { usePublicHospital } from '../public/usePublicData';
 export default function PatientLoginPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const rawNext = searchParams.get('next') ?? '';
+  const safePrefix = `/h/${encodeURIComponent(slug)}/patient`;
+  const postLoginTarget =
+    slug && rawNext.startsWith(safePrefix) ? rawNext : `/h/${encodeURIComponent(slug)}/patient`;
   const {
     data: hospitalData,
     isLoading: loadingHospital,
@@ -31,9 +36,9 @@ export default function PatientLoginPage() {
 
   useEffect(() => {
     if (slug && getPatientToken(slug)) {
-      navigate(`/h/${encodeURIComponent(slug)}/patient`, { replace: true });
+      navigate(postLoginTarget, { replace: true });
     }
-  }, [slug, navigate]);
+  }, [slug, navigate, postLoginTarget]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -108,7 +113,7 @@ export default function PatientLoginPage() {
         return;
       }
       setPatientToken(slug, res.accessToken);
-      navigate(`/h/${encodeURIComponent(slug)}/patient`, { replace: true });
+      navigate(postLoginTarget, { replace: true });
     } catch (err) {
       setError(extractErrMsg(err, 'Invalid or expired OTP.'));
     } finally {
