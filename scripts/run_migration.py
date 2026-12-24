@@ -170,6 +170,24 @@ def main():
             for idx, stmt in enumerate(statements, start=1):
                 label = summarize_stmt(stmt)
                 try:
+                    mod_null = re.match(
+                        r"^\s*ALTER\s+TABLE\s+`?(\w+)`?\s+MODIFY\s+COLUMN\s+`?(\w+)`?\s+(?!.*\bNOT\s+NULL\b).*\bNULL\b\s*$",
+                        stmt,
+                        re.IGNORECASE | re.DOTALL,
+                    )
+                    if mod_null:
+                        cur.execute(
+                            "SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS "
+                            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+                            (mod_null.group(1), mod_null.group(2)),
+                        )
+                        row = cur.fetchone()
+                        if row and str(row[0]).upper() == "YES":
+                            skip_count += 1
+                            print(
+                                f"SKIPPED [{idx}/{total}] {label} (Column '{mod_null.group(2)}' already nullable)"
+                            )
+                            continue
                     cur.execute(stmt)
                     cur.execute("SHOW WARNINGS")
                     warnings = cur.fetchall()

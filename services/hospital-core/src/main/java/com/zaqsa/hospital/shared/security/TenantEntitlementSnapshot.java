@@ -27,6 +27,12 @@ public record TenantEntitlementSnapshot(
     }
 
     public boolean isFeatureDisabled(String featureKey) {
-        return Boolean.FALSE.equals(featureMap.get(featureKey));
+        if (featureKey == null || featureKey.isBlank()) {
+            return true;
+        }
+        if (featureMap.isEmpty()) {
+            return false;
+        }
+        return !Boolean.TRUE.equals(featureMap.get(featureKey));
     }
 }

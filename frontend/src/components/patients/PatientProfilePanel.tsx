@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { emrApi, patientApi } from '../../lib/api';
+import { emrApi, insuranceApi, patientApi } from '../../lib/api';
+import {
+  PatientCoverageTab,
+  type CoverageItem,
+  verificationBadgeClass,
+  verificationBadgeText,
+} from './PatientCoverageTab';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAccessRoute } from '../../lib/roles';
 import {
@@ -35,7 +41,7 @@ import type {
 } from './types';
 import { PatientRegistrationForm } from './PatientRegistrationForm';
 
-type ProfileTab = 'overview' | 'documents' | 'consents';
+type ProfileTab = 'overview' | 'coverage' | 'documents' | 'consents';
 
 interface Props {
   patient: PatientRow;
@@ -131,6 +137,12 @@ export function PatientProfilePanel({ patient, canWrite, config, onClose, onUpda
   const { data: consents = [] } = useQuery<ConsentRow[]>({
     queryKey: ['patient-consents', patient.id],
     queryFn: () => patientApi.getConsents(patient.id),
+  });
+
+  const { data: coverages = [] } = useQuery<CoverageItem[]>({
+    queryKey: ['patient-coverages', patient.id],
+    queryFn: () => insuranceApi.listPatientCoverages(patient.id),
+    retry: false,
   });
 
   const { data: documents = [] } = useQuery<DocumentRow[]>({
@@ -435,6 +447,7 @@ export function PatientProfilePanel({ patient, canWrite, config, onClose, onUpda
         >
           {[
             { id: 'overview' as ProfileTab, label: 'Profile & Clinical' },
+            { id: 'coverage' as ProfileTab, label: `Coverage (${coverages.length})` },
             { id: 'documents' as ProfileTab, label: `Documents (${documents.length})` },
             { id: 'consents' as ProfileTab, label: `Consents (${consents.length}) & Photo` },
           ].map((t, idx) => {
@@ -520,12 +533,26 @@ export function PatientProfilePanel({ patient, canWrite, config, onClose, onUpda
               </div>
               <div>
                 <div className="text-xs font-medium" style={{ color: 'var(--muted)' }}>
-                  Insurance
+                  Insurance &amp; Ayushman Coverage
                 </div>
-                <div className="mt-0.5">
-                  {patient.insuranceProvider
-                    ? `${patient.insuranceProvider}${patient.insurancePolicyNumber ? ` · #${patient.insurancePolicyNumber}` : ''}${patient.insuranceValidUntil ? ` (Exp ${patient.insuranceValidUntil})` : ''}`
-                    : 'Self-pay / no insurance recorded'}
+                <div className="mt-0.5 space-y-1">
+                  {coverages.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{coverages[0].providerName} ({coverages[0].maskedNumber})</span>
+                      <span className={verificationBadgeClass(coverages[0].verificationStatus)}>
+                        {verificationBadgeText(coverages[0])}
+                      </span>
+                    </div>
+                  ) : patient.insuranceProvider ? (
+                    `${patient.insuranceProvider}${patient.insurancePolicyNumber ? ` · ****${patient.insurancePolicyNumber.slice(-4)}` : ''}`
+                  ) : (
+                    'Self-pay / no insurance recorded'
+                  )}
+                  <div>
+                    <button type="button" className="link text-xs" onClick={() => setSubTab('coverage')}>
+                      {coverages.length > 0 ? 'Manage coverage & claims →' : '+ Add Ayushman / insurance card →'}
+                    </button>
+                  </div>
                 </div>
               </div>
               <div>
@@ -719,6 +746,10 @@ export function PatientProfilePanel({ patient, canWrite, config, onClose, onUpda
             </section>
           </div>
         </div>
+      )}
+
+      {subTab === 'coverage' && (
+        <PatientCoverageTab patientId={patient.id} patientName={fullName} />
       )}
 
       {subTab === 'documents' && (

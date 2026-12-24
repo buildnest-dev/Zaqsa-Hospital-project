@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { billingApi, emrApi } from '../lib/api';
+import { billingApi, emrApi, insuranceApi } from '../lib/api';
 import { resolvePatientByQuery, toBranchUuid } from '../lib/ids';
 import { useAuth } from '../contexts/AuthContext';
+import { ClaimsTab } from '../components/billing/ClaimsTab';
 import { CreditCard, Receipt, Search, Plus, FileText } from 'lucide-react';
 
 interface LedgerRow {
@@ -52,6 +53,12 @@ export default function BillingPage() {
   const [encounterLookup, setEncounterLookup] = useState(() => searchParams.get('encounterId') || '');
   const [activeEncounterId, setActiveEncounterId] = useState(() => searchParams.get('encounterId') || '');
   const [activeInvoiceId, setActiveInvoiceId] = useState('');
+  const [billingTab, setBillingTab] = useState<'ledger' | 'claims'>(() =>
+    searchParams.get('tab') === 'claims' ? 'claims' : 'ledger',
+  );
+  const canViewClaimsTab = (user?.roles ?? []).some((r) =>
+    ['HOSPITAL_ADMIN', 'RECEPTIONIST', 'DOCTOR', 'NURSE', 'MEDICAL_DIRECTOR'].includes(r.toUpperCase()),
+  );
   const [patientQuery, setPatientQuery] = useState('');
   const [resolvedEncounters, setResolvedEncounters] = useState<{ id: string; encounterNumber?: string; encounterType?: string }[]>([]);
   const [resolvedPatientUuid, setResolvedPatientUuid] = useState('');
@@ -126,6 +133,17 @@ export default function BillingPage() {
     queryKey: ['billing-invoice', activeInvoiceId],
     queryFn: () => billingApi.getInvoice(activeInvoiceId),
     enabled: activeInvoiceId.trim().length > 10,
+  });
+
+  const { data: invoiceSplit } = useQuery<{
+    insurancePortion: number;
+    patientPaidPortion: number;
+    patientPayableAmount: number;
+  }>({
+    queryKey: ['billing-invoice-split', activeInvoiceId],
+    queryFn: () => insuranceApi.getInvoiceSplit(activeInvoiceId),
+    enabled: activeInvoiceId.trim().length > 10 && canViewClaimsTab,
+    retry: false,
   });
 
   const onErr = (e: unknown) => {
@@ -212,9 +230,47 @@ export default function BillingPage() {
       <header className="page-head">
         <div>
           <h1>Billing, Invoices &amp; Ledger</h1>
-          <p>Post encounter charges, generate invoices, collect payments and audit the ledger.</p>
+          <p>Post encounter charges, generate invoices, collect payments and track insurance claims.</p>
         </div>
+        {canViewClaimsTab && (
+          <div className="inline-flex" style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', background: '#fff' }} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={billingTab === 'ledger'}
+              onClick={() => setBillingTab('ledger')}
+              className="min-h-[36px] px-4 text-xs sm:text-sm cursor-pointer"
+              style={{
+                background: billingTab === 'ledger' ? 'var(--green-700)' : 'var(--mint-50)',
+                color: billingTab === 'ledger' ? '#fff' : 'var(--ink)',
+                fontWeight: billingTab === 'ledger' ? 600 : 500,
+              }}
+            >
+              Billing &amp; Ledger
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={billingTab === 'claims'}
+              onClick={() => setBillingTab('claims')}
+              className="min-h-[36px] px-4 text-xs sm:text-sm cursor-pointer"
+              style={{
+                borderLeft: '1px solid var(--line)',
+                background: billingTab === 'claims' ? 'var(--green-700)' : 'var(--mint-50)',
+                color: billingTab === 'claims' ? '#fff' : 'var(--ink)',
+                fontWeight: billingTab === 'claims' ? 600 : 500,
+              }}
+            >
+              Claims
+            </button>
+          </div>
+        )}
       </header>
+
+      {billingTab === 'claims' && canViewClaimsTab && <ClaimsTab />}
+
+      {billingTab === 'ledger' && (
+        <>
 
       {err && (
         <div
@@ -394,6 +450,23 @@ export default function BillingPage() {
                   </b>
                 </div>
               </div>
+
+              {invoiceSplit && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2" style={{ borderTop: '1px solid var(--line)' }}>
+                  <div className="tile">
+                    <span>Insurance Portion</span>
+                    <b style={{ color: 'var(--green-deep)' }}>{invoiceSplit.insurancePortion}</b>
+                  </div>
+                  <div className="tile">
+                    <span>Paid by Patient</span>
+                    <b>{invoiceSplit.patientPaidPortion}</b>
+                  </div>
+                  <div className="tile">
+                    <span>Patient Payable</span>
+                    <b>{invoiceSplit.patientPayableAmount}</b>
+                  </div>
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -736,6 +809,8 @@ export default function BillingPage() {
           )}
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

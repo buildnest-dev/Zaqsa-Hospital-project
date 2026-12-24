@@ -63,6 +63,8 @@ public class GatewayRbacPolicy {
             new FeaturePrefix("/radiology", "RADIOLOGY"),
             new FeaturePrefix("/pharmacy", "PHARMACY"),
             new FeaturePrefix("/billing", "BILLING"),
+            new FeaturePrefix("/insurance", "INSURANCE"),
+            new FeaturePrefix("/patient/insurance", "INSURANCE"),
             new FeaturePrefix("/inventory", "INVENTORY"),
             new FeaturePrefix("/hr", "HR_ATTENDANCE"),
             new FeaturePrefix("/reports", "REPORTS"),
@@ -114,6 +116,8 @@ public class GatewayRbacPolicy {
         r.add(rule("/patient/prescriptions", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/visits", null, Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/bills", null, Set.of("GET"), List.of("PATIENT")));
+        r.add(rule("/patient/insurance", Pattern.compile("^/patient/insurance$"), Set.of("GET", "POST"), List.of("PATIENT")));
+        r.add(rule("/patient/h", Pattern.compile("^/patient/h/[^/]+/insurance$"), Set.of("GET", "POST"), List.of("PATIENT")));
         r.add(rule("/patient/tests", Pattern.compile("^/patient/tests(/h/[^/]+)?/catalog$"), Set.of("GET"), List.of("PATIENT")));
         r.add(rule("/patient/tests", Pattern.compile("^/patient/tests(/h/[^/]+)?/bookings(/\\d+/cancel)?$"), Set.of("GET", "POST"), List.of("PATIENT")));
 
@@ -157,6 +161,32 @@ public class GatewayRbacPolicy {
         // Module 08, 10, 14: IPD, ICU & OT
         r.add(rule("/ipd/surgeries", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("SURGEON", "OT_COORDINATOR", "OT_STAFF", "ANESTHETIST", "NURSE"))));
         r.add(rule("/ipd", null, null, unionAll(ADMIN, CLINICAL_LEAD, List.of("ADMISSION_CLERK", "NURSE", "ICU_STAFF", "EMERGENCY", "OT_COORDINATOR"))));
+
+        // Module 16b: Insurance & Ayushman Card Coverage (MVP)
+        r.add(rule("/insurance/patients", Pattern.compile("^/insurance/patients/[^/]+/coverages$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
+        r.add(rule("/insurance/patients", Pattern.compile("^/insurance/patients/[^/]+/coverages$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/patients", Pattern.compile("^/insurance/patients/[^/]+/claims$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
+        r.add(rule("/insurance/coverages", Pattern.compile("^/insurance/coverages/\\d+$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
+        r.add(rule("/insurance/coverages", Pattern.compile("^/insurance/coverages/\\d+$"), Set.of("PUT"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/coverages", Pattern.compile("^/insurance/coverages/\\d+/(verify|reveal)$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/coverages", Pattern.compile("^/insurance/coverages/\\d+/logs$"), Set.of("GET"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/claims", Pattern.compile("^/insurance/claims(/[^/]+)?$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
+        r.add(rule("/insurance/claims", Pattern.compile("^/insurance/claims$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/claims", Pattern.compile("^/insurance/claims/[^/]+/transition$"), Set.of("POST"),
+                union(ADMIN, "RECEPTIONIST")));
+        r.add(rule("/insurance/claims", Pattern.compile("^/insurance/claims/[^/]+/(settle|reject)$"), Set.of("POST"),
+                ADMIN));
+        r.add(rule("/insurance/invoices", Pattern.compile("^/insurance/invoices/[^/]+/split$"), Set.of("GET"),
+                unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
 
         // Module 15 & 16: Billing & Claims
         r.add(rule("/billing/payments", null, Set.of("POST"), union(ADMIN, "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST")));
@@ -225,6 +255,9 @@ public class GatewayRbacPolicy {
     }
 
     public Optional<String> resolveRequiredFeature(String path) {
+        if (path != null && path.matches("^/patient/h/[^/]+/insurance$")) {
+            return Optional.of("INSURANCE");
+        }
         return FEATURE_PREFIX_MAP.stream()
                 .filter(fp -> path.startsWith(fp.prefix()))
                 .map(FeaturePrefix::featureKey)

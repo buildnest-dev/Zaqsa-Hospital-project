@@ -6,7 +6,8 @@
     "seed:demo": "node scripts/seed-demo.mjs",
     "seed:second-demo": "node scripts/seed-second-demo.mjs",
     "seed:test-bookings": "node scripts/seed-test-bookings.mjs",
-    "check": "npm --prefix frontend run check && node --check services/api-gateway/index.js && node --check services/api-gateway/rbac.js && node --check services/notification-service/index.js && node --check scripts/seed-demo.mjs && node --check scripts/seed-second-demo.mjs && node --check scripts/seed-test-bookings.mjs && python -m py_compile services/ai-service/main.py services/report-service/main.py && mvn -f services/appointment-service/pom.xml test"
+    "seed:insurance": "node scripts/seed-insurance.mjs",
+    "check": "npm --prefix frontend run check && node --check services/api-gateway/index.js && node --check services/api-gateway/rbac.js && node --check services/notification-service/index.js && node --check scripts/seed-demo.mjs && node --check scripts/seed-second-demo.mjs && node --check scripts/seed-test-bookings.mjs && node --check scripts/seed-insurance.mjs && python -m py_compile services/ai-service/main.py services/report-service/main.py && mvn -f services/appointment-service/pom.xml test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

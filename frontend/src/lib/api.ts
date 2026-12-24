@@ -370,6 +370,36 @@ export const billingApi = {
     api.post('/billing/payments', body).then((r) => r.data),
 };
 
+// ── Insurance & Ayushman Coverage (MVP) ────────────────────────────────────
+export const insuranceApi = {
+  listPatientCoverages: (patientId: string) =>
+    api.get(`/insurance/patients/${encodeURIComponent(patientId)}/coverages`).then((r) => r.data),
+  createCoverage: (patientId: string, body: Record<string, unknown>) =>
+    api.post(`/insurance/patients/${encodeURIComponent(patientId)}/coverages`, body).then((r) => r.data),
+  updateCoverage: (coverageId: number, body: Record<string, unknown>) =>
+    api.put(`/insurance/coverages/${coverageId}`, body).then((r) => r.data),
+  verifyCoverage: (coverageId: number, body: { status?: string; verificationNote: string }) =>
+    api.post(`/insurance/coverages/${coverageId}/verify`, body).then((r) => r.data),
+  revealCoverage: (coverageId: number) =>
+    api.post(`/insurance/coverages/${coverageId}/reveal`, {}).then((r) => r.data),
+  listPatientClaims: (patientId: string) =>
+    api.get(`/insurance/patients/${encodeURIComponent(patientId)}/claims`).then((r) => r.data),
+  listClaims: (params?: { status?: string; patientId?: string }) =>
+    api.get('/insurance/claims', { params }).then((r) => r.data),
+  getClaim: (id: string) =>
+    api.get(`/insurance/claims/${encodeURIComponent(id)}`).then((r) => r.data),
+  createClaim: (body: Record<string, unknown>) =>
+    api.post('/insurance/claims', body).then((r) => r.data),
+  transitionClaim: (id: string, body: Record<string, unknown>) =>
+    api.post(`/insurance/claims/${encodeURIComponent(id)}/transition`, body).then((r) => r.data),
+  settleClaim: (id: string, body: Record<string, unknown>) =>
+    api.post(`/insurance/claims/${encodeURIComponent(id)}/settle`, body).then((r) => r.data),
+  rejectClaim: (id: string, body: { rejectionReason: string; notes?: string }) =>
+    api.post(`/insurance/claims/${encodeURIComponent(id)}/reject`, body).then((r) => r.data),
+  getInvoiceSplit: (invoiceId: string) =>
+    api.get(`/insurance/invoices/${encodeURIComponent(invoiceId)}/split`).then((r) => r.data),
+};
+
 // ── Reports ────────────────────────────────────────────────────────────────
 export const reportApi = {
   bedOccupancy: (params?: { report_date?: string; branch_id?: number }) =>
@@ -728,4 +758,8 @@ export const patientPortalApi = {
     patientClient.post('/patient/tests/bookings', body, { headers: patientHeaders(slug) }).then((r) => r.data),
   cancelTestBooking: (slug: string, id: number) =>
     patientClient.post(`/patient/tests/bookings/${id}/cancel`, {}, { headers: patientHeaders(slug) }).then((r) => r.data),
+  getInsurance: (slug: string) =>
+    patientClient.get('/patient/insurance', { headers: patientHeaders(slug) }).then((r) => r.data),
+  submitInsurance: (slug: string, body: Record<string, unknown>) =>
+    patientClient.post('/patient/insurance', body, { headers: patientHeaders(slug) }).then((r) => r.data),
 };

@@ -9,6 +9,7 @@ import {
   LogOut,
   Pill,
   Receipt,
+  ShieldCheck,
   Stethoscope,
   TestTube2,
   UserCheck,
@@ -16,7 +17,7 @@ import {
 import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { clearPatientToken, getPatientToken, patientPortalApi } from '../lib/api';
 
-type SectionTab = 'queue' | 'tests' | 'appointments' | 'reports' | 'prescriptions' | 'visits' | 'bills';
+type SectionTab = 'queue' | 'tests' | 'insurance' | 'appointments' | 'reports' | 'prescriptions' | 'visits' | 'bills';
 
 interface TestCatalogRow {
   id: number;
@@ -208,6 +209,83 @@ export default function PatientPortalPage() {
     enabled,
   });
 
+  const insuranceQ = useQuery<{
+    disclaimer?: string;
+    coverages?: Array<{
+      id: number;
+      coverageType: string;
+      providerName: string;
+      maskedNumber: string;
+      policyHolderName: string;
+      relationshipToPatient: string;
+      validTo?: string | null;
+      sumInsured?: number | null;
+      verificationStatus: string;
+      statusLabel?: string;
+      submittedBy: string;
+    }>;
+    claims?: Array<{
+      id: string;
+      claimNumber: string;
+      providerName?: string | null;
+      maskedPolicyNumber?: string | null;
+      admissionId?: string | null;
+      invoiceNumber?: string | null;
+      status: string;
+      requestedAmount: number;
+      approvedAmount?: number | null;
+      settledAmount?: number | null;
+      patientPayableAmount?: number | null;
+    }>;
+  }>({
+    queryKey: ['patient-portal', slug, 'insurance'],
+    queryFn: () => patientPortalApi.getInsurance(slug),
+    enabled,
+    retry: false,
+  });
+
+  const [insForm, setInsForm] = useState({
+    coverageType: 'AYUSHMAN_BHARAT',
+    providerName: 'Ayushman Bharat PM-JAY',
+    cardOrPolicyNumber: '',
+    policyHolderName: '',
+    relationshipToPatient: 'SELF',
+    validTo: '',
+    sumInsured: '',
+  });
+  const [insMsg, setInsMsg] = useState('');
+  const [insErr, setInsErr] = useState('');
+
+  const submitInsMut = useMutation({
+    mutationFn: (e: React.FormEvent) => {
+      e.preventDefault();
+      const rawNoSep = insForm.cardOrPolicyNumber.trim().replace(/[\s-]/g, '');
+      if (/^\d{12}$/.test(rawNoSep)) {
+        return Promise.reject(new Error('Aadhaar numbers (12 digits) must not be stored. Enter your PM-JAY ID or policy number.'));
+      }
+      return patientPortalApi.submitInsurance(slug, {
+        coverageType: insForm.coverageType,
+        providerName: insForm.providerName.trim(),
+        cardOrPolicyNumber: insForm.cardOrPolicyNumber.trim(),
+        policyHolderName: insForm.policyHolderName.trim() || profile?.fullName || 'Self',
+        relationshipToPatient: insForm.relationshipToPatient,
+        validTo: insForm.validTo || null,
+        sumInsured: insForm.sumInsured ? Number(insForm.sumInsured) : null,
+      });
+    },
+    onSuccess: () => {
+      setInsErr('');
+      setInsMsg('Coverage details submitted for hospital verification (status: Not verified).');
+      setInsForm((f) => ({ ...f, cardOrPolicyNumber: '' }));
+      qc.invalidateQueries({ queryKey: ['patient-portal', slug, 'insurance'] });
+    },
+    onError: (e: unknown) => {
+      const detail = (e as { message?: string; response?: { data?: { detail?: string; error?: string } } });
+      setInsErr(detail?.response?.data?.detail || detail?.response?.data?.error || detail?.message || 'Unable to submit coverage.');
+      setInsMsg('');
+    },
+  });
+
   const testCatalogQ = useQuery<TestCatalogRow[]>({
     queryKey: ['patient-portal', slug, 'test-catalog'],
     queryFn: () => patientPortalApi.getTestCatalog(slug),
@@ -317,11 +395,14 @@ export default function PatientPortalPage() {
   const bills = Array.isArray(billsQ.data) ? billsQ.data : [];
   const testCatalog = Array.isArray(testCatalogQ.data) ? testCatalogQ.data : [];
   const testBookings = Array.isArray(testBookingsQ.data?.bookings) ? testBookingsQ.data.bookings : [];
+  const myCoverages = insuranceQ.data?.coverages ?? [];
+  const myClaims = insuranceQ.data?.claims ?? [];
   const selectedCatalogItem = testCatalog.find((c) => String(c.id) === selectedCatalogId);
 
   const cards: Array<{ id: SectionTab; label: string; count: number; icon: React.ReactNode }> = [
     { id: 'queue', label: "Today's Queue", count: tokens.length, icon: <Activity size={16} /> },
     { id: 'tests', label: 'Book a Test', count: testBookings.length, icon: <TestTube2 size={16} /> },
+    { id: 'insurance', label: 'My Insurance', count: myCoverages.length, icon: <ShieldCheck size={16} /> },
     { id: 'appointments', label: 'Appointments', count: upcomingAppts.length + pastAppts.length, icon: <Calendar size={16} /> },
     { id: 'reports', label: 'Reports', count: labReports.length + radReports.length, icon: <FlaskConical size={16} /> },
     { id: 'prescriptions', label: 'Prescriptions', count: currentMeds.length, icon: <Pill size={16} /> },
@@ -890,6 +971,113 @@ export default function PatientPortalPage() {
                 )}
               </div>
             )}
+          </section>
+        )}
+
+        {tab === 'insurance' && (
+          <section className="space-y-4">
+            <div className="card space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold m-0">My Insurance &amp; Ayushman Card</h2>
+                <span className="tag">Manual Hospital Verification</span>
+              </div>
+              <p className="text-xs m-0" style={{ color: 'var(--warn-fg)' }}>
+                {insuranceQ.data?.disclaimer || 'Not verified with NHA or the insurer system. Hospital staff verify coverage manually.'}
+              </p>
+
+              {myCoverages.length === 0 ? (
+                <p className="text-sm m-0" style={{ color: 'var(--muted)' }}>
+                  No insurance or Ayushman Bharat card recorded yet. Submit your details below for hospital verification.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {myCoverages.map((c) => (
+                    <div key={c.id} className="border rounded-lg p-3 flex flex-wrap items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
+                      <div>
+                        <div className="text-sm font-medium">
+                          {c.providerName} · <span className="font-mono">{c.maskedNumber}</span>
+                        </div>
+                        <div className="text-xs" style={{ color: 'var(--muted)' }}>
+                          {c.coverageType.replace(/_/g, ' ')} · Holder: {c.policyHolderName} ({c.relationshipToPatient})
+                          {c.validTo ? ` · Valid to ${c.validTo}` : ''}
+                        </div>
+                      </div>
+                      <span className="tag">{c.statusLabel || c.verificationStatus}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {myClaims.length > 0 && (
+              <div className="card space-y-3">
+                <h3 className="text-sm font-semibold m-0">Admission &amp; Claim Status ({myClaims.length})</h3>
+                <div className="space-y-2">
+                  {myClaims.map((cl) => (
+                    <div key={cl.id} className="border rounded-lg p-3 flex flex-wrap items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
+                      <div>
+                        <div className="text-sm font-medium font-mono">{cl.claimNumber}</div>
+                        <div className="text-xs" style={{ color: 'var(--muted)' }}>
+                          {cl.providerName || 'Insurer'} ({cl.maskedPolicyNumber || '****'}) · Requested INR {cl.requestedAmount}
+                          {cl.approvedAmount != null ? ` · Approved INR ${cl.approvedAmount}` : ''}
+                          {cl.settledAmount != null ? ` · Settled INR ${cl.settledAmount}` : ''}
+                          {cl.patientPayableAmount != null ? ` · Patient Payable INR ${cl.patientPayableAmount}` : ''}
+                        </div>
+                      </div>
+                      <span className="tag">{cl.status}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={(e) => submitInsMut.mutate(e)} className="card space-y-3">
+              <h3 className="text-sm font-semibold m-0">Submit Coverage Details for Verification</h3>
+              {insErr && <div className="text-xs text-red-600">{insErr}</div>}
+              {insMsg && <div className="text-xs text-emerald-700">{insMsg}</div>}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Coverage Type</label>
+                  <select className="input" value={insForm.coverageType} onChange={(e) => setInsForm({ ...insForm, coverageType: e.target.value })}>
+                    <option value="AYUSHMAN_BHARAT">Ayushman Bharat (PM-JAY)</option>
+                    <option value="PRIVATE_INSURANCE">Private Health Insurance</option>
+                    <option value="OTHER_GOVT_SCHEME">Other Govt Scheme</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Insurer / TPA / Scheme *</label>
+                  <input className="input" required value={insForm.providerName} onChange={(e) => setInsForm({ ...insForm, providerName: e.target.value })} />
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Card / Policy Number * (do not enter Aadhaar)</label>
+                  <input className="input" required placeholder="PMJAY-DEMO-1234" value={insForm.cardOrPolicyNumber} onChange={(e) => setInsForm({ ...insForm, cardOrPolicyNumber: e.target.value })} />
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Policy Holder Name</label>
+                  <input className="input" placeholder={profile?.fullName || 'Self'} value={insForm.policyHolderName} onChange={(e) => setInsForm({ ...insForm, policyHolderName: e.target.value })} />
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Relationship</label>
+                  <select className="input" value={insForm.relationshipToPatient} onChange={(e) => setInsForm({ ...insForm, relationshipToPatient: e.target.value })}>
+                    <option value="SELF">Self</option>
+                    <option value="SPOUSE">Spouse</option>
+                    <option value="CHILD">Child</option>
+                    <option value="PARENT">Parent</option>
+                    <option value="DEPENDENT">Dependent</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: 'var(--muted)' }}>Valid To (optional)</label>
+                  <input className="input" type="date" value={insForm.validTo} onChange={(e) => setInsForm({ ...insForm, validTo: e.target.value })} />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button type="submit" className="btn" disabled={submitInsMut.isPending}>
+                  {submitInsMut.isPending ? 'Submitting…' : 'Submit for Hospital Verification'}
+                </button>
+              </div>
+            </form>
           </section>
         )}
       </main>

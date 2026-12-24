@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { orgApi, patientApi } from '../../lib/api';
+import { insuranceApi, orgApi, patientApi } from '../../lib/api';
+import { looksLikeAadhaar } from './PatientCoverageTab';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   AlertTriangle,
@@ -117,6 +118,15 @@ export function PatientRegistrationForm({ config, initialPatient, onSuccess, onO
   const [insuranceGroupNumber, setInsuranceGroupNumber] = useState(initialPatient?.insuranceGroupNumber ?? '');
   const [insuranceValidUntil, setInsuranceValidUntil] = useState(initialPatient?.insuranceValidUntil ?? '');
 
+  const [hasCoverage, setHasCoverage] = useState(false);
+  const [covType, setCovType] = useState<'AYUSHMAN_BHARAT' | 'PRIVATE_INSURANCE' | 'OTHER_GOVT_SCHEME'>('AYUSHMAN_BHARAT');
+  const [covProvider, setCovProvider] = useState('Ayushman Bharat PM-JAY');
+  const [covNumber, setCovNumber] = useState('');
+  const [covHolder, setCovHolder] = useState('');
+  const [covRelation, setCovRelation] = useState('SELF');
+  const [covValidTo, setCovValidTo] = useState('');
+  const [covSumInsured, setCovSumInsured] = useState('');
+
   const [selectedConsents, setSelectedConsents] = useState<string[]>(['GENERAL_TREATMENT']);
   const [consentSignedBy, setConsentSignedBy] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -221,10 +231,34 @@ export function PatientRegistrationForm({ config, initialPatient, onSuccess, onO
 
   const saveMut = useMutation({
     mutationFn: async (bypass: boolean) => {
+      if (!isEdit && hasCoverage) {
+        const trimmedNum = covNumber.trim();
+        if (!trimmedNum) {
+          throw new Error('Enter the Ayushman / insurance card or policy number, or uncheck "Has insurance or Ayushman card".');
+        }
+        if (looksLikeAadhaar(trimmedNum)) {
+          throw new Error('Aadhaar numbers (12 digits) must not be stored. Enter your PM-JAY ID or insurer policy number.');
+        }
+        if (!covProvider.trim()) {
+          throw new Error('Insurer / scheme name is required.');
+        }
+      }
       const payload = buildPayload(bypass);
       const saved: PatientRow = isEdit && initialPatient
         ? await patientApi.update(initialPatient.id, payload)
         : await patientApi.register(payload);
+
+      if (!isEdit && hasCoverage && saved.id) {
+        await insuranceApi.createCoverage(saved.id, {
+          coverageType: covType,
+          providerName: covProvider.trim(),
+          cardOrPolicyNumber: covNumber.trim(),
+          policyHolderName: (covHolder.trim() || `${firstName} ${lastName}`.trim() || saved.uhid),
+          relationshipToPatient: covRelation,
+          validTo: covValidTo || null,
+          sumInsured: covSumInsured ? Number(covSumInsured) : null,
+        });
+      }
 
       if (!isEdit && photoFile && saved.id) {
         const fd = new FormData();
@@ -934,6 +968,67 @@ export function PatientRegistrationForm({ config, initialPatient, onSuccess, onO
               value={insuranceValidUntil}
               onChange={(e) => setInsuranceValidUntil(e.target.value)}
             />
+          </div>
+        )}
+
+        {!isEdit && (
+          <div className="panel-mint space-y-3 mt-2">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer" style={{ color: 'var(--ink)' }}>
+              <input
+                type="checkbox"
+                checked={hasCoverage}
+                onChange={(e) => setHasCoverage(e.target.checked)}
+              />
+              Has insurance or Ayushman Bharat (PM-JAY) card (optional)
+            </label>
+            {hasCoverage && (
+              <div className="space-y-3">
+                <p className="text-[11px] m-0" style={{ color: 'var(--warn-fg)' }}>
+                  Saved as Not verified (manual verification only; not verified with NHA or insurer). Do not enter Aadhaar numbers.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="field">
+                    <label htmlFor="reg-cov-type">Coverage Type</label>
+                    <select id="reg-cov-type" value={covType} onChange={(e) => setCovType(e.target.value as 'AYUSHMAN_BHARAT' | 'PRIVATE_INSURANCE' | 'OTHER_GOVT_SCHEME')}>
+                      <option value="AYUSHMAN_BHARAT">Ayushman Bharat (PM-JAY)</option>
+                      <option value="PRIVATE_INSURANCE">Private Health Insurance</option>
+                      <option value="OTHER_GOVT_SCHEME">Other Govt Scheme</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-prov">Insurer / TPA / Scheme *</label>
+                    <input id="reg-cov-prov" value={covProvider} onChange={(e) => setCovProvider(e.target.value)} placeholder="PM-JAY / Star Health" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-num">Card / Policy Number *</label>
+                    <input id="reg-cov-num" value={covNumber} onChange={(e) => setCovNumber(e.target.value)} placeholder="PMJAY-DEMO-9001" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-holder">Policy Holder Name</label>
+                    <input id="reg-cov-holder" value={covHolder} onChange={(e) => setCovHolder(e.target.value)} placeholder="Defaults to patient name" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-rel">Relationship</label>
+                    <select id="reg-cov-rel" value={covRelation} onChange={(e) => setCovRelation(e.target.value)}>
+                      <option value="SELF">Self</option>
+                      <option value="SPOUSE">Spouse</option>
+                      <option value="CHILD">Child</option>
+                      <option value="PARENT">Parent</option>
+                      <option value="DEPENDENT">Dependent</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-valid">Valid To</label>
+                    <input id="reg-cov-valid" type="date" value={covValidTo} onChange={(e) => setCovValidTo(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cov-sum">Sum Insured (INR)</label>
+                    <input id="reg-cov-sum" type="number" min="0" step="0.01" value={covSumInsured} onChange={(e) => setCovSumInsured(e.target.value)} placeholder="500000" />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>

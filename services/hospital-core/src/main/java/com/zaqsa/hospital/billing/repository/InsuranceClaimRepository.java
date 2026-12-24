@@ -17,4 +17,12 @@ public interface InsuranceClaimRepository extends JpaRepository<InsuranceClaim, 
     List<InsuranceClaim> findByTenantIdAndInvoiceId(UUID tenantId, UUID invoiceId);
 
     List<InsuranceClaim> findByTenantIdAndStatusOrderByCreatedAtDesc(UUID tenantId, ClaimStatus status);
+
+    List<InsuranceClaim> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+
+    List<InsuranceClaim> findByTenantIdAndPatientIdOrderByCreatedAtDesc(UUID tenantId, UUID patientId);
+
+    List<InsuranceClaim> findByTenantIdAndCoverageIdOrderByCreatedAtDesc(UUID tenantId, Long coverageId);
+
+    Optional<InsuranceClaim> findByTenantIdAndSettlementIdempotencyKey(UUID tenantId, String settlementIdempotencyKey);
 }

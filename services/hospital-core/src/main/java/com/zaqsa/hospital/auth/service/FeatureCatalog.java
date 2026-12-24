@@ -36,6 +36,7 @@ public final class FeatureCatalog {
             new FeatureDef("RADIOLOGY", "Radiology Information System", "Diagnostics", "Imaging study orders, modalities and signed radiology reports", Set.of("PROFESSIONAL", "ENTERPRISE")),
             new FeatureDef("PHARMACY", "Pharmacy & Dispensing", "Support & ERP", "Drug catalog, outpatient/IPD dispensing queue and stock billing", Set.of("STARTER", "PROFESSIONAL", "ENTERPRISE")),
             new FeatureDef("BILLING", "Billing & Insurance Claims", "Finance", "Encounter charges, invoices, payments and insurance claims", Set.of("STARTER", "PROFESSIONAL", "ENTERPRISE")),
+            new FeatureDef("INSURANCE", "Insurance & Ayushman Coverage", "Finance", "Patient Ayushman / health insurance coverage, manual verification & claims tracking", Set.of("STARTER", "PROFESSIONAL", "ENTERPRISE")),
             new FeatureDef("INVENTORY", "Inventory, CSSD & Blood Bank", "Support & ERP", "Procurement, store stock, sterilization cycles, dietary & blood bank", Set.of("ENTERPRISE")),
             new FeatureDef("HR_ATTENDANCE", "HR, Biometric Attendance & Payroll", "Workforce", "Staff directory, fingerprint attendance kiosk and monthly payroll", Set.of("PROFESSIONAL", "ENTERPRISE")),
             new FeatureDef("REPORTS", "Analytics & Exports", "Analytics", "Occupancy, revenue, OPD analytics with PDF and Excel exports", Set.of("STARTER", "PROFESSIONAL", "ENTERPRISE")),

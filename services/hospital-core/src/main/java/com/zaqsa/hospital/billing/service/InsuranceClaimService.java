@@ -11,7 +11,9 @@ import com.zaqsa.hospital.billing.exception.ResourceNotFoundException;
 import com.zaqsa.hospital.billing.repository.InsuranceClaimRepository;
 import com.zaqsa.hospital.billing.repository.InsurancePayerRepository;
 import com.zaqsa.hospital.billing.repository.InvoiceRepository;
+import com.zaqsa.hospital.shared.exception.HospitalDomainException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +61,7 @@ public class InsuranceClaimService {
                 .policyNumber(request.getPolicyNumber())
                 .policyVerified(verified)
                 .status(ClaimStatus.SUBMITTED)
+                .workflowStatus("CLAIM_SUBMITTED")
                 .claimedAmount(request.getClaimedAmount())
                 .submittedAt(LocalDateTime.now())
                 .createdBy(request.getCreatedBy())
@@ -96,15 +99,23 @@ public class InsuranceClaimService {
         InsuranceClaim claim = claimRepository.findByIdAndTenantId(claimId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
+        if (claim.getCoverageId() != null) {
+            throw new HospitalDomainException(
+                    HttpStatus.CONFLICT,
+                    "Conflict",
+                    "Claims linked to patient coverage must be managed via /insurance/claims");
+        }
+
         if (rejectionReason != null && !rejectionReason.isBlank()) {
             claim.setStatus(ClaimStatus.REJECTED);
+            claim.setWorkflowStatus("REJECTED");
             claim.setRejectionReason(rejectionReason);
         } else {
             claim.setApprovedAmount(approvedAmount);
             claim.setSettledAmount(settledAmount);
-            claim.setStatus(settledAmount != null && settledAmount.compareTo(BigDecimal.ZERO) > 0
-                    ? ClaimStatus.SETTLED
-                    : ClaimStatus.APPROVED);
+            boolean isSettled = settledAmount != null && settledAmount.compareTo(BigDecimal.ZERO) > 0;
+            claim.setStatus(isSettled ? ClaimStatus.SETTLED : ClaimStatus.APPROVED);
+            claim.setWorkflowStatus(isSettled ? "SETTLED" : "CLAIM_SUBMITTED");
         }
         claim.setReconciledAt(LocalDateTime.now());
         return toDto(claimRepository.save(claim));
