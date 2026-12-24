@@ -2,6 +2,7 @@
 .env
 .env.*
 .env.deploy.local
+.driver-password.local
 !.env.example
 !**/.env.example
 

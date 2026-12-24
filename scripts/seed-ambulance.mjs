@@ -143,11 +143,12 @@ async function upsertDriver(conn, tenantId, branchId, roleId, drv, passwordHash)
     [tenantId, drv.username],
   );
   let driverUserId;
+  let created = false;
   if (uRows.length) {
     driverUserId = uRows[0].id;
     await conn.query(
-      `UPDATE users SET full_name = ?, phone = ?, branch_id = ?, password_hash = ?, status = 'ACTIVE' WHERE id = ?`,
-      [drv.name, drv.phone, branchId, passwordHash, driverUserId],
+      `UPDATE users SET full_name = ?, phone = ?, branch_id = ?, status = 'ACTIVE' WHERE id = ?`,
+      [drv.name, drv.phone, branchId, driverUserId],
     );
   } else {
     const [ins] = await conn.query(
@@ -165,11 +166,13 @@ async function upsertDriver(conn, tenantId, branchId, roleId, drv, passwordHash)
       ],
     );
     driverUserId = ins.insertId;
+    created = true;
   }
   await conn.query(
     `INSERT IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)`,
     [driverUserId, roleId],
   );
+  return { created, username: drv.username };
 }
 
 async function seedTenant(conn, cfg, passwordHash) {
@@ -204,8 +207,17 @@ async function seedTenant(conn, cfg, passwordHash) {
     [tenantId],
   );
 
+  let driversCreated = 0;
+  let driversExisting = 0;
+  const existingUsernames = [];
   for (const drv of cfg.drivers) {
-    await upsertDriver(conn, tenantId, branchId, roleRow.id, drv, passwordHash);
+    const res = await upsertDriver(conn, tenantId, branchId, roleRow.id, drv, passwordHash);
+    if (res.created) {
+      driversCreated++;
+    } else {
+      driversExisting++;
+      existingUsernames.push(res.username);
+    }
   }
 
   let addedVehicles = 0;
@@ -234,11 +246,17 @@ async function seedTenant(conn, cfg, passwordHash) {
     }
   }
 
-  console.log(`Tenant ${tenantId} (${cfg.slug}): drivers=${cfg.drivers.map((d) => d.username).join(',')}, fleet=${cfg.vehicles.length} (+${addedVehicles})`);
+  console.log(
+    `Tenant ${tenantId} (${cfg.slug}): driversCreated=${driversCreated}, driversExisting=${driversExisting}` +
+    (driversExisting > 0 ? ` [${existingUsernames.join(',')} password NOT changed]` : '') +
+    `, ambulancesCreated=${addedVehicles}, ambulancesTotal=${cfg.vehicles.length}`,
+  );
 }
 
 async function main() {
-  loadDotEnv();
+  if (!process.env.MYSQL_HOST) {
+    loadDotEnv();
+  }
   const password = process.env.SEED_DEMO_PASSWORD || process.env.DEMO_STAFF_PASSWORD;
   if (!password) {
     console.error('ERROR: Set SEED_DEMO_PASSWORD (or DEMO_STAFF_PASSWORD) in environment.');
