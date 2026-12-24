@@ -7,6 +7,7 @@
     "seed:second-demo": "node scripts/seed-second-demo.mjs",
     "seed:test-bookings": "node scripts/seed-test-bookings.mjs",
     "seed:insurance": "node scripts/seed-insurance.mjs",
+    "seed:ambulance": "node scripts/seed-ambulance.mjs",
     "check": "npm --prefix frontend run check && node --check services/api-gateway/index.js && node --check services/api-gateway/rbac.js && node --check services/notification-service/index.js && node --check scripts/seed-demo.mjs && node --check scripts/seed-second-demo.mjs && node --check scripts/seed-test-bookings.mjs && node --check scripts/seed-insurance.mjs && python -m py_compile services/ai-service/main.py services/report-service/main.py && mvn -f services/appointment-service/pom.xml test"
   },
   "dependencies": {

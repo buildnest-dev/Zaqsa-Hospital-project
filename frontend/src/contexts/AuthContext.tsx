@@ -7,6 +7,7 @@ export interface User {
   username: string;
   fullName: string;
   email: string;
+  phone?: string;
   tenantId: number;
   branchId?: number;
   roles: string[];

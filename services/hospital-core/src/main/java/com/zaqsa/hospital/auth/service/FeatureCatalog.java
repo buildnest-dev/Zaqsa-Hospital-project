@@ -57,7 +57,8 @@ public final class FeatureCatalog {
             new RoleTemplate("ICU_STAFF", "ICU", "Critical-care staff", "Monitoring and critical-care documentation", false),
             new RoleTemplate("PHARMACIST", "Pharmacy", "Pharmacists", "Dispensing, inventory and billing", false),
             new RoleTemplate("LAB_TECH", "Laboratory", "Technicians and pathologists", "Samples and results", false),
-            new RoleTemplate("RADIOLOGIST", "Radiology", "Radiologists and technicians", "Imaging and reporting", false)
+            new RoleTemplate("RADIOLOGIST", "Radiology", "Radiologists and technicians", "Imaging and reporting", false),
+            new RoleTemplate("AMBULANCE_DRIVER", "Ambulance Driver", "Ambulance fleet drivers", "Accept emergency requests and share live GPS location", false)
     );
 
     public static Set<String> defaultFeaturesForPlan(String planCode) {

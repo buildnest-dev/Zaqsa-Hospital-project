@@ -107,6 +107,14 @@ public class GatewayRbacPolicy {
 
         // Public Portal (unauthenticated anonymous visitors + defense-in-depth)
         r.add(rule("/public/h", Pattern.compile("^/public/h/[^/]+/tests/.*$"), Set.of("GET", "POST"), List.of("*")));
+        r.add(rule("/public/h", Pattern.compile("^/public/h/[^/]+/ambulance/.*$"), Set.of("GET", "POST"), List.of("*")));
+        r.add(rule("/public/ambulance", null, Set.of("GET", "POST"), List.of("*")));
+
+        // Emergency Ambulance Dispatch & Driver Console
+        r.add(rule("/ambulance/fleet", null, Set.of("GET"), union(ADMIN, "AMBULANCE_DRIVER", "EMERGENCY", "RECEPTIONIST")));
+        r.add(rule("/ambulance/fleet", null, Set.of("POST", "PATCH"), union(ADMIN, "EMERGENCY")));
+        r.add(rule("/ambulance/driver", null, Set.of("GET"), union(ADMIN, "AMBULANCE_DRIVER", "EMERGENCY", "RECEPTIONIST")));
+        r.add(rule("/ambulance/driver", null, Set.of("POST"), union(ADMIN, "AMBULANCE_DRIVER", "EMERGENCY")));
 
         // Read-only Patient Portal & Test Booking endpoints (isolated from staff roles)
         r.add(rule("/patient/profile", null, Set.of("GET"), List.of("PATIENT")));

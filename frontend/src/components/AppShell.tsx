@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { canAccessRoute, isFeatureEnabled, isSuperAdminRole } from '../lib/roles';
 import {
   LayoutDashboard, Users, Calendar, ClipboardCheck, FileText, CreditCard,
-  Pill, FlaskConical, Scan, ShoppingCart, BriefcaseMedical,
+  Pill, FlaskConical, Scan, ShoppingCart, BriefcaseMedical, Ambulance,
   UserCheck, Fingerprint, BarChart3, Settings, LogOut, Building2, Crown,
   ChevronLeft, ChevronRight,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ const NAV = [
   { label: 'Dashboard',    href: '/app/dashboard',    icon: LayoutDashboard },
   { label: 'Patients',     href: '/app/patients',     icon: Users },
   { label: 'Appointments',      href: '/app/appointments',      icon: Calendar },
+  { label: 'Ambulance',         href: '/app/ambulance',         icon: Ambulance },
   { label: 'Test Appointments', href: '/app/test-appointments', icon: ClipboardCheck },
   { label: 'EMR',          href: '/app/emr',          icon: FileText },
   { label: 'Billing',      href: '/app/billing',      icon: CreditCard },

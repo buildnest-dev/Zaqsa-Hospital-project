@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { ChevronDown, Mail, MapPin, Menu, Phone, Search, X } from 'lucide-react';
+import { ChevronDown, Mail, MapPin, Menu, Phone, Search, Siren, X } from 'lucide-react';
 import { ZaqsaLogo, ZaqsaMark } from './ZaqsaLogo';
 import { ServerWakeupBanner } from './ServerWakeupBanner';
 import { usePublicHospital, usePublicHref, useHospitalSlug } from '../public/usePublicData';
@@ -93,9 +93,15 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             </Link>
           </div>
 
-          <Link to={pubHref(queueMode ? '/token' : '/doctors')} className="pub-strip-cta">
-            {queueMode ? 'Get a Token' : 'Book Appointment'}
-          </Link>
+          <div className="flex items-center gap-2 ml-auto flex-wrap">
+            <Link to={pubHref(queueMode ? '/token' : '/doctors')} className="pub-strip-cta">
+              {queueMode ? 'Get a Token' : 'Book Appointment'}
+            </Link>
+            <Link to={pubHref('/ambulance')} className="pub-emergency-btn" aria-label="Emergency Ambulance Booking">
+              <Siren size={13} strokeWidth={2.2} />
+              <span>Emergency Ambulance</span>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -182,6 +188,20 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                     </Link>
                   )}
                   <Link
+                    to={pubHref('/ambulance')}
+                    className="pub-dropdown-item"
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    Book Emergency Ambulance
+                  </Link>
+                  <Link
+                    to={pubHref('/ambulance/track')}
+                    className="pub-dropdown-item"
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    Track Live Ambulance
+                  </Link>
+                  <Link
                     to={patientLoginHref}
                     className="pub-dropdown-item"
                     onClick={() => setMoreOpen(false)}
@@ -201,6 +221,15 @@ export default function PublicShell({ children }: { children: React.ReactNode })
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to={pubHref('/ambulance')}
+              className="pub-bar-emergency"
+              title="Book Emergency Ambulance (ICU, AC, Non-AC)"
+            >
+              <Siren size={14} strokeWidth={2.2} />
+              <span className="hidden sm:inline">Emergency</span>
+            </Link>
+
             <button
               type="button"
               className="pub-search-trigger"
@@ -229,6 +258,8 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {([
                 ...PRIMARY_NAV,
+                { label: 'Emergency Ambulance', href: '/ambulance' },
+                { label: 'Track Ambulance', href: '/ambulance/track' },
                 ...(queueMode ? [{ label: 'Track My Token', href: '/track' }] : []),
                 { label: 'Contact Us', href: '/contact' },
                 { label: 'Patient Login', href: patientLoginHref },

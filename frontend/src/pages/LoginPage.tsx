@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { AlertCircle, Calendar, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Ambulance, Calendar, ArrowLeft, Eye, EyeOff, Stethoscope } from 'lucide-react';
 import { ZaqsaLogo } from '../components/ZaqsaLogo';
 import { ServerWakeupBanner } from '../components/ServerWakeupBanner';
 import { usePublicHospital } from '../public/usePublicData';
@@ -12,6 +12,7 @@ export default function LoginPage() {
   const queueMode = Boolean(hospitalData?.hospital?.queueMode);
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', password: '', tenantId: '1', mfaCode: '' });
+  const [portalSection, setPortalSection] = useState<'staff' | 'driver'>('staff');
   const [mfaRequired, setMfaRequired] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -25,6 +26,8 @@ export default function LoginPage() {
       const loggedUser = await login(form.username, form.password, Number(form.tenantId), form.mfaCode || undefined);
       if (loggedUser?.roles?.includes('SUPER_ADMIN')) {
         navigate('/app/superadmin');
+      } else if (loggedUser?.roles?.includes('AMBULANCE_DRIVER')) {
+        navigate('/app/ambulance');
       } else {
         navigate('/app/dashboard');
       }
@@ -70,10 +73,41 @@ export default function LoginPage() {
           {/* Harbor Sign-In Card */}
           <section className="card space-y-5">
             <div>
-              <span className="tag">Staff &amp; Platform Access</span>
-              <h2 className="text-[20px] font-medium mt-2 mb-1">Sign in to your account</h2>
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl mb-3" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <button
+                  type="button"
+                  onClick={() => setPortalSection('staff')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border-0 transition-all ${
+                    portalSection === 'staff' ? 'bg-white shadow-sm' : 'bg-transparent opacity-75'
+                  }`}
+                  style={{ color: portalSection === 'staff' ? 'var(--green-800)' : 'var(--muted)' }}
+                >
+                  <Stethoscope size={14} />
+                  <span>Hospital Staff</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPortalSection('driver')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border-0 transition-all ${
+                    portalSection === 'driver' ? 'bg-white shadow-sm' : 'bg-transparent opacity-75'
+                  }`}
+                  style={{ color: portalSection === 'driver' ? '#b91c1c' : 'var(--muted)' }}
+                >
+                  <Ambulance size={14} />
+                  <span>Ambulance Driver</span>
+                </button>
+              </div>
+
+              <span className="tag" style={portalSection === 'driver' ? { background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' } : undefined}>
+                {portalSection === 'driver' ? 'Emergency Dispatch · Driver Portal' : 'Staff & Platform Access'}
+              </span>
+              <h2 className="text-[20px] font-medium mt-2 mb-1">
+                {portalSection === 'driver' ? 'Ambulance Driver Sign In' : 'Sign in to your account'}
+              </h2>
               <p className="text-xs m-0" style={{ color: 'var(--muted)' }}>
-                Hospital staff enter their Hospital Tenant ID; ZAQSA Super Admins access all tenants via Tenant 1.
+                {portalSection === 'driver'
+                  ? 'Enter your Hospital Tenant ID and driver account to accept patient ambulance requests and share live GPS.'
+                  : 'Hospital staff enter their Hospital Tenant ID; ZAQSA Super Admins access all tenants via Tenant 1.'}
               </p>
             </div>
 

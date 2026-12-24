@@ -665,6 +665,28 @@ export const publicApi = {
   ) => publicClient.post(`/public/h/${encodeURIComponent(slug)}/tests/guest/book`, body).then((r) => r.data),
   trackGuestTest: (slug: string, params: { ref?: string; token?: number; phone: string; date?: string }) =>
     publicClient.get(`/public/h/${encodeURIComponent(slug)}/tests/guest/track`, { params }).then((r) => r.data),
+  getAmbulanceOptions: (slug?: string) =>
+    publicClient.get(slug ? `/public/h/${encodeURIComponent(slug)}/ambulance/options` : '/public/ambulance/options').then((r) => r.data),
+  bookAmbulance: (slug: string | undefined, body: Record<string, unknown>) =>
+    publicClient.post(slug ? `/public/h/${encodeURIComponent(slug)}/ambulance/book` : '/public/ambulance/book', body).then((r) => r.data),
+  trackAmbulance: (slug: string | undefined, params: { ref: string; phone: string }) =>
+    publicClient.get(slug ? `/public/h/${encodeURIComponent(slug)}/ambulance/track` : '/public/ambulance/track', { params }).then((r) => r.data),
+};
+
+// ── Ambulance Dispatch & Driver Console ────────────────────────────────────
+export const ambulanceApi = {
+  getFleet: () => api.get('/ambulance/fleet').then((r) => r.data),
+  createVehicle: (body: Record<string, unknown>) => api.post('/ambulance/fleet', body).then((r) => r.data),
+  updateVehicleStatus: (id: number, status: string) =>
+    api.patch(`/ambulance/fleet/${id}/status`, { status }).then((r) => r.data),
+  listTrips: (status?: string) =>
+    api.get('/ambulance/driver/trips', { params: status ? { status } : undefined }).then((r) => r.data),
+  acceptTrip: (id: number, body: { ambulanceId?: number; contactPhone?: string; currentLat?: number; currentLng?: number }) =>
+    api.post(`/ambulance/driver/trips/${id}/accept`, body).then((r) => r.data),
+  updateLocation: (id: number, lat: number, lng: number) =>
+    api.post(`/ambulance/driver/trips/${id}/location`, { lat, lng }).then((r) => r.data),
+  updateTripStatus: (id: number, status: string) =>
+    api.post(`/ambulance/driver/trips/${id}/status`, { status }).then((r) => r.data),
 };
 
 // ── Read-Only Patient Portal (OTP session scoped strictly by hospital slug) ─

@@ -34,6 +34,7 @@ export const PLATFORM_ROLE_STRUCTURE: RoleDefinition[] = [
   { role: 'Pharmacy',                slug: 'PHARMACIST',       who: 'Pharmacists',                scope: 'Dispensing, inventory and billing' },
   { role: 'Laboratory',              slug: 'LAB_TECH',         who: 'Technicians and pathologists', scope: 'Samples and results' },
   { role: 'Radiology',               slug: 'RADIOLOGIST',      who: 'Radiologists and technicians', scope: 'Imaging and reporting' },
+  { role: 'Ambulance Driver',        slug: 'AMBULANCE_DRIVER', who: 'Ambulance fleet drivers',      scope: 'Accept emergency requests and broadcast live GPS' },
 ];
 
 export const ROUTE_ROLES: Record<string, string[]> = {
@@ -42,6 +43,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/superadmin': ['SUPER_ADMIN'],
   '/patients': [...ADMIN, 'OWNER', 'RECEPTIONIST', 'NURSE', 'EMERGENCY', 'ICU_STAFF', 'OT_COORDINATOR', ...CLINICAL_LEAD, 'PHARMACIST', 'LAB_TECH', 'RADIOLOGIST', 'BILLING', 'CLAIMS'],
   '/appointments': [...ADMIN, 'RECEPTIONIST', 'NURSE', 'EMERGENCY', ...CLINICAL_LEAD, 'PATIENT'],
+  '/ambulance': [...ADMIN, 'AMBULANCE_DRIVER', 'EMERGENCY', 'RECEPTIONIST'],
   '/test-appointments': [...ADMIN, 'RECEPTIONIST', 'LAB_TECH', 'PATHOLOGIST', 'RADIOLOGIST', 'RADIOLOGY_TECH', ...CLINICAL_LEAD],
   '/emr': [...ADMIN, 'NURSE', 'EMERGENCY', 'ICU_STAFF', 'OT_COORDINATOR', 'PHARMACIST', ...CLINICAL_LEAD],
   '/billing': [...ADMIN, 'OWNER', 'BILLING', 'CASHIER', 'FINANCE', 'FINANCE_ADMIN', 'PHARMACIST', 'CLAIMS'],
@@ -80,6 +82,10 @@ export function hasAnyRole(userRoles: string[] | undefined, allowed: string[]): 
 
 export function isSuperAdminRole(userRoles?: string[]): boolean {
   return hasAnyRole(userRoles, ['SUPER_ADMIN']);
+}
+
+export function isAmbulanceDriverRole(userRoles?: string[]): boolean {
+  return hasAnyRole(userRoles, ['AMBULANCE_DRIVER']);
 }
 
 export function normalizeStaffPath(path: string): string {

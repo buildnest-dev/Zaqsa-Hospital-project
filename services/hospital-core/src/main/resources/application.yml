@@ -74,6 +74,13 @@ minio:
   region: ${MINIO_REGION:us-east-1}
 
 hospital:
+  ambulance:
+    rate-limit:
+      phone-max: ${AMBULANCE_PHONE_MAX_REQUESTS:5}
+      phone-window-seconds: ${AMBULANCE_PHONE_WINDOW_SECONDS:1800}
+      ip-limit-enabled: ${AMBULANCE_IP_LIMIT_ENABLED:true}
+      ip-max: ${AMBULANCE_IP_MAX_REQUESTS:120}
+      ip-window-seconds: ${AMBULANCE_IP_WINDOW_SECONDS:600}
   rabbitmq:
     enabled: ${RABBITMQ_ENABLED:false}
     auto-declare: ${RABBITMQ_AUTO_DECLARE:false}
