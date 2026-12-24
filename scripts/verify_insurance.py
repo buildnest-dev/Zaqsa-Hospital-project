@@ -465,17 +465,23 @@ def main():
         st_leg_rej, raw_leg_rej = http_req("GET", f"/billing/claims/{rej_id}", token=admin_a)
         st_leg_list_rej, raw_leg_list_rej = http_req("GET", "/billing/claims?status=REJECTED", token=admin_a)
         in_rejected_list = any(c.get("id") == rej_id and c.get("status") == "REJECTED" for c in (json.loads(raw_leg_list_rej) if st_leg_list_rej == 200 else []))
+        st_leg_reconcile_403, _ = http_req(
+            "PUT",
+            f"/billing/claims/{rej_id}/reconcile?approvedAmount=100",
+            token=pharm_a,
+        )
         st_leg_reconcile_409, raw_leg_reconcile_409 = http_req(
             "PUT",
             f"/billing/claims/{rej_id}/reconcile?approvedAmount=100",
             token=admin_a,
         )
         rec(
-            "4b. Legacy /billing/claims shows SETTLED & REJECTED and blocks coverage-backed reconcile (409)",
+            "4b. Legacy /billing/claims shows SETTLED & REJECTED, restricts reconcile to ADMIN (403 non-admin, 409 coverage-backed)",
             st_leg_get == 200 and json.loads(raw_leg_get).get("status") == "SETTLED" and in_settled_list
             and st_rej_do == 200 and st_leg_rej == 200 and json.loads(raw_leg_rej).get("status") == "REJECTED" and in_rejected_list
+            and st_leg_reconcile_403 == 403
             and st_leg_reconcile_409 == 409 and "/insurance/claims" in raw_leg_reconcile_409,
-            f"settledGet={st_leg_get} inSettled={in_settled_list} rejDo={st_rej_do} rejGet={st_leg_rej} inRejected={in_rejected_list} legReconcile={st_leg_reconcile_409}",
+            f"settledGet={st_leg_get} inSettled={in_settled_list} rejDo={st_rej_do} rejGet={st_leg_rej} inRejected={in_rejected_list} pharmReconcile={st_leg_reconcile_403} adminReconcile={st_leg_reconcile_409}",
         )
 
         # 5. Patient portal: sees own masked coverage, can submit, cannot verify/claims/other patients

@@ -76,6 +76,18 @@ class InsuranceSecurityAndLogicTest {
         assertTrue(policy.isAuthorized("/patient/h/aarogya-demo/insurance", "POST", List.of("PATIENT")));
         assertFalse(policy.isAuthorized("/patient/insurance", "GET", List.of("HOSPITAL_ADMIN")));
         assertFalse(policy.isAuthorized("/insurance/patients/u1/coverages", "GET", List.of("PATIENT")));
+
+        // Legacy reconcile restricted strictly to HOSPITAL_ADMIN; other /billing rules unchanged
+        assertTrue(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("HOSPITAL_ADMIN")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("OWNER")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("PHARMACIST")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("BILLING")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("CLAIMS")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("RECEPTIONIST")));
+        assertFalse(policy.isAuthorized("/billing/claims/c1/reconcile", "PUT", List.of("SUPER_ADMIN")));
+        assertTrue(policy.isAuthorized("/billing/claims", "GET", List.of("OWNER")));
+        assertTrue(policy.isAuthorized("/billing/claims", "POST", List.of("CLAIMS")));
+        assertTrue(policy.isAuthorized("/billing/ledger", "GET", List.of("PHARMACIST")));
     }
 
     @Test

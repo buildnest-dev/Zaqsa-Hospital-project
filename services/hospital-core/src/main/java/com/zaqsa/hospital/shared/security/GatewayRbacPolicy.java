@@ -189,6 +189,7 @@ public class GatewayRbacPolicy {
                 unionAll(ADMIN, CLINICAL_LEAD, List.of("RECEPTIONIST", "NURSE", "EMERGENCY", "ICU_STAFF", "OT_COORDINATOR"))));
 
         // Module 15 & 16: Billing & Claims
+        r.add(rule("/billing/claims", Pattern.compile("^/billing/claims/[^/]+/reconcile$"), Set.of("PUT"), ADMIN));
         r.add(rule("/billing/payments", null, Set.of("POST"), union(ADMIN, "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST")));
         r.add(rule("/billing/invoices", null, Set.of("GET"), union(ADMIN, "OWNER", "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "CLAIMS")));
         r.add(rule("/billing", null, null, union(ADMIN, "OWNER", "BILLING", "CASHIER", "FINANCE", "FINANCE_ADMIN", "PHARMACIST", "CLAIMS")));
